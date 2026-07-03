@@ -55,7 +55,7 @@ defmodule Dust.MixProject do
       {:inertia, "~> 2.0"},
 
       # Auth
-      {:workos, "~> 1.1"},
+      {:workos, "~> 2.0"},
       {:req, "~> 0.5"},
 
       # Authorization
