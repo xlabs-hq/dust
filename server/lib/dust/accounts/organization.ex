@@ -6,6 +6,7 @@ defmodule Dust.Accounts.Organization do
     field :slug, :string
     field :plan, :string, default: "free"
     field :workos_organization_id, :string
+    field :stripe_customer_id, :string
 
     has_many :organization_memberships, Dust.Accounts.OrganizationMembership
     has_many :users, through: [:organization_memberships, :user]
@@ -34,5 +35,18 @@ defmodule Dust.Accounts.Organization do
     |> Ecto.Changeset.cast(attrs, [:plan])
     |> Ecto.Changeset.validate_required([:plan])
     |> Ecto.Changeset.validate_inclusion(:plan, Dust.Billing.Limits.plan_names())
+  end
+
+  @doc """
+  Changeset for linking an organization to its Stripe customer.
+
+  Like `:plan`, `:stripe_customer_id` is excluded from `changeset/2`; it is
+  set once by the billing pipeline and never through user-facing flows.
+  """
+  def stripe_customer_changeset(org, attrs) do
+    org
+    |> Ecto.Changeset.cast(attrs, [:stripe_customer_id])
+    |> Ecto.Changeset.validate_required([:stripe_customer_id])
+    |> Ecto.Changeset.unique_constraint(:stripe_customer_id)
   end
 end

@@ -53,6 +53,21 @@ if config_env() == :dev do
   config :dust, :dev_bypass_auth, !System.get_env("WORKOS_API_KEY")
 end
 
+# Configure Stripe billing. Optional in every environment: when unset the
+# billing UI shows an unavailable state and the webhook endpoint rejects
+# requests. Test config lives in config/test.exs.
+if config_env() != :test do
+  config :stripity_stripe, api_key: System.get_env("STRIPE_SECRET_KEY")
+
+  config :dust, Dust.Billing.StripeConfig,
+    secret_key: System.get_env("STRIPE_SECRET_KEY"),
+    webhook_secret: System.get_env("STRIPE_WEBHOOK_SECRET"),
+    price_pro_monthly: System.get_env("STRIPE_PRICE_PRO_MONTHLY"),
+    price_pro_yearly: System.get_env("STRIPE_PRICE_PRO_YEARLY"),
+    price_team_monthly: System.get_env("STRIPE_PRICE_TEAM_MONTHLY"),
+    price_team_yearly: System.get_env("STRIPE_PRICE_TEAM_YEARLY")
+end
+
 config :dust, DustWeb.Endpoint, http: [port: String.to_integer(System.get_env("PORT", "7755"))]
 
 config :dust, AdminWeb.Endpoint,

@@ -68,14 +68,15 @@ config :inertia,
 # Configure Oban
 config :dust, Oban,
   repo: Dust.Repo,
-  queues: [default: 10, webhooks: 10],
+  queues: [default: 10, webhooks: 10, billing: 5],
   plugins: [
     {Oban.Plugins.Cron,
      crontab: [
        {"0 * * * *", Dust.Workers.Compaction},
        {"* * * * *", Dust.Webhooks.CatchUpWorker},
        {"0 3 * * *", Dust.Webhooks.PruneWorker},
-       {"* * * * *", Dust.Workers.StoreExpiry}
+       {"* * * * *", Dust.Workers.StoreExpiry},
+       {"30 4 * * *", Dust.Workers.BillingReconciliation}
      ]}
   ]
 

@@ -178,6 +178,15 @@ defmodule DustWeb.Router do
     post "/oauth/authorize/approve", MCPAuthController, :authorize_approve
   end
 
+  # Stripe webhooks (unauthenticated JSON; signature-verified against the
+  # raw body cached by DustWeb.Plugs.RawBody).
+  # Must be above /:org to keep it out of that catch-all.
+  scope "/webhooks", DustWeb do
+    pipe_through :api
+
+    post "/stripe", StripeWebhookController, :create
+  end
+
   # Protected routes scoped to an organization
   scope "/:org", DustWeb do
     pipe_through [:browser, :require_authenticated_user, :assign_org_to_scope, :inertia]
@@ -190,6 +199,8 @@ defmodule DustWeb.Router do
     delete "/stores/:name/webhooks/:id", WebhookPageController, :delete
     resources "/tokens", TokenController, only: [:index, :new, :create, :edit, :update, :delete]
     get "/settings", SettingsController, :index
+    post "/billing/checkout", BillingController, :checkout
+    post "/billing/portal", BillingController, :portal
   end
 
   # File download endpoint — runs through the same auth/rate-limit

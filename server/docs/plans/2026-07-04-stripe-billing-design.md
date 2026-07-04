@@ -151,6 +151,24 @@ helpful message in prod boot when partially configured.
 - No try/rescue anywhere — tagged tuples and `with` chains (house rule).
 - Fixtures, not factories.
 
+## Operator checklist (Stripe dashboard)
+
+1. Create products **Dust Pro** and **Dust Team**; under each, two prices:
+   $12/mo + $120/yr (Pro), $49/mo + $490/yr (Team). Copy the four
+   `price_...` ids into the `STRIPE_PRICE_*` env vars.
+2. Developers → Webhooks → Add endpoint: `https://dustlayer.io/webhooks/stripe`
+   with events `checkout.session.completed`,
+   `customer.subscription.created|updated|deleted`. Copy the signing secret
+   into `STRIPE_WEBHOOK_SECRET`.
+3. Set `STRIPE_SECRET_KEY` (test key first).
+4. Settings → Billing → Customer Portal: enable, allow cancel at period end
+   and payment-method updates; disallow plan switches (or allow between the
+   four configured prices only).
+5. Test-mode end-to-end: upgrade with card `4242 4242 4242 4242`, verify org
+   plan flips via webhook, cancel in portal, verify `cancel_at_period_end`
+   shows in Settings, then delete at period end (use a test clock).
+6. Swap in live keys.
+
 ## Rollout
 
 1. Migration + schemas + config plumbing.

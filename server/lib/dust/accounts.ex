@@ -216,6 +216,20 @@ defmodule Dust.Accounts do
     Repo.get_by!(Organization, slug: slug)
   end
 
+  def get_organization_by_stripe_customer_id(customer_id) when is_binary(customer_id) do
+    Repo.get_by(Organization, stripe_customer_id: customer_id)
+  end
+
+  @doc """
+  Links an organization to its Stripe customer. Set once by the billing
+  pipeline; never through user-facing flows.
+  """
+  def link_stripe_customer(%Organization{} = org, customer_id) do
+    org
+    |> Organization.stripe_customer_changeset(%{stripe_customer_id: customer_id})
+    |> Repo.update()
+  end
+
   def get_organization_by_workos_id(workos_org_id) do
     Repo.get_by(Organization, workos_organization_id: workos_org_id)
   end

@@ -41,6 +41,18 @@ config :dust, :mcp_base_url, "http://localhost:4002"
 # Disable Oban in tests
 config :dust, Oban, testing: :manual
 
+# Stripe billing test config. The api key is a dummy; tests that hit the
+# Stripe API point :stripity_stripe at a Bypass server via :api_base_url.
+config :stripity_stripe, api_key: "sk_test_dummy"
+
+config :dust, Dust.Billing.StripeConfig,
+  secret_key: "sk_test_dummy",
+  webhook_secret: "whsec_test_secret",
+  price_pro_monthly: "price_pro_monthly_test",
+  price_pro_yearly: "price_pro_yearly_test",
+  price_team_monthly: "price_team_monthly_test",
+  price_team_yearly: "price_team_yearly_test"
+
 # Print only warnings and errors during test
 config :logger, level: :warning
 

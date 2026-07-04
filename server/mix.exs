@@ -58,6 +58,10 @@ defmodule Dust.MixProject do
       {:workos, "~> 2.0"},
       {:req, "~> 0.5"},
 
+      # Billing
+      {:stripity_stripe, "~> 3.3"},
+      {:bypass, "~> 2.1", only: :test},
+
       # Authorization
       {:let_me, "~> 2.0"},
 

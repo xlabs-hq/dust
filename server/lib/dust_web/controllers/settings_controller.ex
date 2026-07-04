@@ -15,8 +15,29 @@ defmodule DustWeb.SettingsController do
         slug: org.slug,
         inserted_at: org.inserted_at
       },
-      members: serialize_members(memberships)
+      members: serialize_members(memberships),
+      billing: serialize_billing(org)
     })
+  end
+
+  defp serialize_billing(org) do
+    %{
+      plan: org.plan,
+      configured: Dust.Billing.StripeConfig.configured?(),
+      subscription: serialize_subscription(Dust.Billing.Stripe.get_subscription(org))
+    }
+  end
+
+  defp serialize_subscription(nil), do: nil
+
+  defp serialize_subscription(subscription) do
+    %{
+      status: subscription.status,
+      plan: subscription.plan,
+      interval: subscription.interval,
+      current_period_end: subscription.current_period_end,
+      cancel_at_period_end: subscription.cancel_at_period_end
+    }
   end
 
   defp serialize_members(memberships) do

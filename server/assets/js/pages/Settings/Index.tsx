@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useState } from "react";
 import { Head, usePage } from "@inertiajs/react";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import {
   Card,
   CardContent,
@@ -16,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/Table";
+import { api } from "@/lib/api";
 import type { SharedProps } from "@/types";
 
 interface Member {
@@ -26,6 +28,18 @@ interface Member {
   inserted_at: string;
 }
 
+interface BillingInfo {
+  plan: string;
+  configured: boolean;
+  subscription: {
+    status: string;
+    plan: string | null;
+    interval: string | null;
+    current_period_end: string | null;
+    cancel_at_period_end: boolean;
+  } | null;
+}
+
 interface SettingsProps extends SharedProps {
   organization: {
     id: string;
@@ -34,10 +48,11 @@ interface SettingsProps extends SharedProps {
     inserted_at: string;
   };
   members: Member[];
+  billing: BillingInfo;
 }
 
 export default function SettingsIndex() {
-  const { organization, members } = usePage<SettingsProps>().props;
+  const { organization, members, billing } = usePage<SettingsProps>().props;
 
   return (
     <>
@@ -70,6 +85,8 @@ export default function SettingsIndex() {
             </dl>
           </CardContent>
         </Card>
+
+        <BillingCard slug={organization.slug} billing={billing} />
 
         <Card>
           <CardHeader>
@@ -111,6 +128,125 @@ export default function SettingsIndex() {
         </Card>
       </div>
     </>
+  );
+}
+
+function BillingCard({
+  slug,
+  billing,
+}: {
+  slug: string;
+  billing: BillingInfo;
+}) {
+  const [pending, setPending] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [interval, setInterval] = useState<"month" | "year">("month");
+  const sub = billing.subscription;
+  const paid = billing.plan !== "free";
+  const price = (monthly: number) =>
+    interval === "month" ? `$${monthly}/mo` : `$${monthly * 10}/yr`;
+
+  const redirect = async (action: string, body?: Record<string, unknown>) => {
+    setPending(action);
+    setError(null);
+    const response = await api.post<{ url?: string; error?: string }>(
+      `/${slug}/billing/${action === "portal" ? "portal" : "checkout"}`,
+      body,
+    );
+    if (response.ok && response.data.url) {
+      window.location.assign(response.data.url);
+    } else {
+      setPending(null);
+      setError(response.data.error ?? "Something went wrong. Please try again.");
+    }
+  };
+
+  return (
+    <Card id="billing">
+      <CardHeader>
+        <CardTitle>Billing</CardTitle>
+        <CardDescription>Your plan and payment settings</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-8 gap-y-3 text-sm">
+          <dt className="text-muted-foreground">Plan</dt>
+          <dd>
+            <Badge variant={paid ? "default" : "outline"} className="capitalize">
+              {billing.plan}
+            </Badge>
+            {sub?.status === "past_due" && (
+              <span className="ml-2 text-destructive">
+                Payment past due — update your card in the billing portal.
+              </span>
+            )}
+          </dd>
+          {sub?.current_period_end && (
+            <>
+              <dt className="text-muted-foreground">
+                {sub.cancel_at_period_end ? "Ends" : "Renews"}
+              </dt>
+              <dd>{formatDate(sub.current_period_end)}</dd>
+            </>
+          )}
+        </dl>
+
+        {!billing.configured && (
+          <p className="text-sm text-muted-foreground">
+            Billing isn&rsquo;t configured on this server.
+          </p>
+        )}
+
+        {billing.configured && (
+          <div className="space-y-3">
+            {billing.plan !== "team" && (
+              <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+                <input
+                  id="billing-yearly"
+                  type="checkbox"
+                  checked={interval === "year"}
+                  onChange={(e) => setInterval(e.target.checked ? "year" : "month")}
+                  className="accent-foreground"
+                />
+                Pay yearly — two months free
+              </label>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {billing.plan !== "pro" && billing.plan !== "team" && (
+                <Button
+                  id="upgrade-pro"
+                  disabled={pending !== null}
+                  onClick={() => redirect("pro", { plan: "pro", interval })}
+                >
+                  Upgrade to Pro — {price(12)}
+                </Button>
+              )}
+              {billing.plan !== "team" && (
+                <Button
+                  id="upgrade-team"
+                  variant={billing.plan === "pro" ? "default" : "secondary"}
+                  disabled={pending !== null}
+                  onClick={() => redirect("team", { plan: "team", interval })}
+                >
+                  Upgrade to Team — {price(49)}
+                </Button>
+              )}
+              {paid && (
+                <Button
+                  id="manage-billing"
+                  variant="outline"
+                  disabled={pending !== null}
+                  onClick={() => redirect("portal")}
+                >
+                  Manage billing
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {error && <p className="text-sm text-destructive">{error}</p>}
+      </CardContent>
+    </Card>
   );
 }
 
