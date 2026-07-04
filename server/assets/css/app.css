@@ -1,6 +1,11 @@
 /* Dust web CSS - shadcn/ui theming */
 
 @import "tailwindcss";
+@import "@fontsource/space-grotesk/500.css";
+@import "@fontsource/space-grotesk/600.css";
+@import "@fontsource/space-grotesk/700.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
 @source "../css";
 @source "../js";
 @source "../../lib/dust_web";
@@ -119,6 +124,55 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* Marketing palette — the landing page's "night sky".
+   Warm near-black, dust-in-sunlight amber. App themes above are untouched. */
+@theme {
+  --color-night: oklch(15% 0.012 75);
+  --color-night-raised: oklch(17.5% 0.014 75);
+  --color-night-deep: oklch(12.5% 0.01 75);
+  --color-fog: oklch(93% 0.012 80);
+  --color-fog-dim: oklch(72% 0.018 80);
+  --color-fog-faint: oklch(54% 0.018 80);
+  --color-ember: oklch(82% 0.14 78);
+  --color-ember-deep: oklch(71% 0.15 68);
+
+  --font-display:
+    "Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono:
+    "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    monospace;
+
+  --animate-rise: mk-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-caret: mk-caret 1.1s steps(1) infinite;
+  --animate-arrive: mk-arrive 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  @keyframes mk-rise {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes mk-caret {
+    50% {
+      opacity: 0;
+    }
+  }
+  @keyframes mk-arrive {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
 }
 
 /* Base styles */
