@@ -252,22 +252,24 @@ function Landing() {
           <div className="mx-auto max-w-5xl px-6 py-24">
             <SectionLabel>Pricing</SectionLabel>
             <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-fog sm:text-4xl">
-              Simple, while we&rsquo;re in beta.
+              Fair, flat, and yours for life.
             </h2>
             <p className="mt-4 max-w-2xl leading-relaxed">
-              Everything is free while Dust is in beta. Paid tiers arrive with
-              1.0 — and the free tier stays.
+              One price per organization — no seats, no metering surprises.
+              Join during the beta and your price never goes up.
             </p>
 
             {/* Limits mirror lib/dust/billing/limits.ex — keep in sync. */}
             <div className="mt-10 grid gap-4 sm:grid-cols-3">
               <PlanCard
                 name="Free"
-                blurb="For your projects"
+                price="$0"
+                blurb="For trying it on something real"
                 items={["1 store", "1,000 keys", "100 MB of files", "7-day history"]}
               />
               <PlanCard
                 name="Pro"
+                price="$12"
                 blurb="For everything you run"
                 featured
                 items={[
@@ -279,6 +281,7 @@ function Landing() {
               />
               <PlanCard
                 name="Team"
+                price="$49"
                 blurb="For all of you"
                 items={[
                   "Unlimited stores",
@@ -288,6 +291,10 @@ function Landing() {
                 ]}
               />
             </div>
+            <p className="mt-6 font-mono text-xs text-fog-faint">
+              Prices per organization, per month. Two months free if you pay
+              yearly. Beta prices are locked in for as long as you stay.
+            </p>
           </div>
         </section>
 
@@ -456,11 +463,13 @@ function QuoteCard({
 
 function PlanCard({
   name,
+  price,
   blurb,
   items,
   featured,
 }: {
   name: string;
+  price: string;
   blurb: string;
   items: string[];
   featured?: boolean;
@@ -474,11 +483,19 @@ function PlanCard({
           : "border-fog/10 bg-night-raised/60 hover:border-fog/20",
       ].join(" ")}
     >
-      <div className="flex items-baseline justify-between">
-        <h3 className="font-display text-xl font-semibold text-fog">{name}</h3>
-        <span className="font-mono text-xs text-ember">free in beta</span>
+      <h3 className="font-display text-xl font-semibold text-fog">{name}</h3>
+      <div className="mt-3 flex items-baseline gap-1.5">
+        <span
+          className={[
+            "font-display text-4xl font-bold tracking-tight",
+            featured ? "text-ember" : "text-fog",
+          ].join(" ")}
+        >
+          {price}
+        </span>
+        <span className="font-mono text-xs text-fog-faint">/ month</span>
       </div>
-      <p className="mt-1 text-sm text-fog-faint">{blurb}</p>
+      <p className="mt-2 text-sm text-fog-faint">{blurb}</p>
       <ul className="mt-5 space-y-2.5">
         {items.map((item) => (
           <li key={item} className="flex items-center gap-2.5 text-sm">

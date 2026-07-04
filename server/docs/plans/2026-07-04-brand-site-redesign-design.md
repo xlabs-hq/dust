@@ -59,8 +59,11 @@ rollback.
 
 **Pricing:** Free / Pro / Team from `lib/dust/billing/limits.ex` (1 store /
 1k keys / 100MB / 7-day retention; unlimited / 100k / 10GB / 30-day;
-unlimited / 1M / 100GB / 365-day). Line: "Free while in beta — paid tiers
-land with the 1.0." No invented dollar amounts.
+unlimited / 1M / 100GB / 365-day). Free $0 / Pro $12 / Team $49, flat per
+org per month, two months free yearly, beta prices locked in for life.
+Basis: marginal cost ≈ $0.50–1.50/mo (Pro) and $4–8/mo (Team) — storage on
+R2/S3 plus amortized BEAM compute — priced for ~85–90% gross margin,
+deliberately under the $25 competitor cluster (Supabase/Convex/Liveblocks).
 
 ## Page architecture
 
