@@ -155,6 +155,73 @@ function Landing() {
           </div>
         </section>
 
+        {/* Case studies */}
+        <section className="border-t border-fog/8">
+          <div className="mx-auto max-w-5xl px-6 py-24">
+            <SectionLabel>In the wild</SectionLabel>
+            <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-fog sm:text-4xl">
+              Two stories from production.
+            </h2>
+            <div className="mt-10 grid gap-4 lg:grid-cols-[1.25fr_1fr] lg:gap-6">
+              <div className="rounded-xl border border-fog/10 bg-night-raised/60 p-6 sm:p-7">
+                <div className="font-mono text-[11px] tracking-[0.2em] text-fog-faint uppercase">
+                  rtsrc · news ingestion
+                </div>
+                <h3 className="mt-3 font-display text-xl font-semibold text-fog">
+                  Pay for the work once
+                </h3>
+                <p className="mt-3 text-sm leading-relaxed">
+                  rtsrc scrapes news sources and OCRs government archives —
+                  every run costs API credits or AI time, and production,
+                  staging, and every node draw on the same budget. Each
+                  expensive job is wrapped in <Mono>single_flight</Mono>: the
+                  first caller works, everyone else rides the published
+                  result. A page is polled once an hour no matter how many
+                  environments watch it. A document is OCR&rsquo;d once, ever.
+                </p>
+                <div className="mt-4 overflow-x-auto rounded-lg border border-fog/10 bg-night-deep/90 px-4 py-3.5">
+                  <pre className="font-mono text-xs leading-relaxed text-fog-dim">
+                    <code>{`# One OCR per document — across every node and environment
+Dust.single_flight(store, "artifacts/#{hash}", fn ->
+  {:publish, download_and_ocr(hash)}
+end, fresh_for: :infinity, lease_ttl: :timer.minutes(20))`}</code>
+                  </pre>
+                </div>
+                <p className="mt-4 text-sm leading-relaxed text-fog-faint">
+                  The hand-rolled lease, the planned outbox worker, the S3
+                  freshness checks — deleted. Their sign-off called it
+                  &ldquo;a net simplification of the consumer design.&rdquo;
+                </p>
+              </div>
+              <div className="flex flex-col rounded-xl border border-fog/10 bg-night-raised/60 p-6 sm:p-7">
+                <div className="font-mono text-[11px] tracking-[0.2em] text-fog-faint uppercase">
+                  james/blog · publishing
+                </div>
+                <h3 className="mt-3 font-display text-xl font-semibold text-fog">
+                  Publish by saving
+                </h3>
+                <p className="mt-3 text-sm leading-relaxed">
+                  A post written on a laptop lands in <Mono>james/blog</Mono>.
+                  The deployed site subscribes to <Mono>posts/*</Mono> and
+                  rebuilds itself. No deploy, no CMS, no webhook wiring — the
+                  blog is just another subscriber.
+                </p>
+                <p className="mt-3 text-sm leading-relaxed text-fog-faint">
+                  The same shape fits anything live: a view counter, a comment
+                  thread, a deploy flag. One write, every reader.
+                </p>
+                <div className="mt-auto pt-4">
+                  <div className="overflow-x-auto rounded-lg border border-fog/10 bg-night-deep/90 px-4 py-3.5">
+                    <pre className="font-mono text-xs leading-relaxed text-fog-dim">
+                      <code>{`$ dust watch james/blog "posts/*"`}</code>
+                    </pre>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* Agents / MCP */}
         <section className="border-t border-fog/8">
           <div className="mx-auto max-w-5xl px-6 py-24">

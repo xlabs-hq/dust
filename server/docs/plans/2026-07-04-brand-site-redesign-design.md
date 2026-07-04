@@ -67,8 +67,14 @@ deliberately under the $25 competitor cluster (Supabase/Convex/Liveblocks).
 
 ## Page architecture
 
-Nav → Hero (+ signature demo) → How it works → Code tabs → Agents/MCP →
-Trust/open-source → Pricing → Footer.
+Nav → Hero (+ signature demo) → How it works → Code tabs → In the wild
+(case studies: rtsrc single-flight cost dedupe, james/blog publish-by-
+saving) → Agents/MCP → Trust/open-source → Pricing → Footer.
+
+**Case-study guardrails (from rtsrc docs):** no articles/day numbers exist;
+rtsrc kept R2 (don't claim removed storage); never ran Redis; single-flight
+is at-least-once, not exactly-once; shipped API is `Dust.single_flight`
+(not `Dust.once`). Source: docs/plans/2026-06-27-rtsrc-* in the monorepo.
 
 **Signature demo (hero):** a terminal types
 `dust put james/blog posts/hello '{"title": "Hello"}'`; an amber pulse
