@@ -123,8 +123,7 @@ defmodule AdminWeb.StoreDetailLive do
       <div class="flex items-start justify-between gap-4">
         <div>
           <span class="font-semibold">Data integrity alert</span>
-          ({Calendar.strftime(@store.integrity_alert_at, "%Y-%m-%d %H:%M")} UTC):
-          {@store.integrity_note}. The seq floor was fast-forwarded so sync consumers
+          ({Calendar.strftime(@store.integrity_alert_at, "%Y-%m-%d %H:%M")} UTC): {@store.integrity_note}. The seq floor was fast-forwarded so sync consumers
           keep working, but data written before the alert may be lost — consider
           restoring from a backup.
         </div>
