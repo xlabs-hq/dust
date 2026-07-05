@@ -142,6 +142,31 @@ defmodule Dust.Stores do
     %{stores: stats.stores, tokens: tokens_count, entries: stats.entries}
   end
 
+  @doc """
+  Usage figures the dashboard compares against plan limits: store count,
+  total file storage, and the store closest to the per-store key limit.
+  """
+  def usage_summary(organization) do
+    base = from(s in Store, where: s.organization_id == ^organization.id)
+
+    totals =
+      base
+      |> select([s], %{
+        stores: count(s.id),
+        storage_bytes: coalesce(sum(s.file_storage_bytes), 0)
+      })
+      |> Repo.one()
+
+    largest =
+      base
+      |> order_by([s], desc: s.entry_count)
+      |> limit(1)
+      |> select([s], %{name: s.name, entry_count: s.entry_count})
+      |> Repo.one()
+
+    Map.put(totals, :largest_store, largest)
+  end
+
   # Data integrity
 
   @doc """

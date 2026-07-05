@@ -16,8 +16,13 @@ import {
   ArrowLeft,
   Plus,
   Trash2,
+  Check,
   ChevronDown,
   ChevronRight,
+  Copy,
+  Pencil,
+  Radio,
+  RefreshCw,
   Webhook,
   ExternalLink,
   AlertCircle,
@@ -50,25 +55,29 @@ interface Store {
 interface WebhooksProps extends SharedProps {
   store: Store;
   webhooks: WebhookEntry[];
+  new_webhook: { id: string; url: string; secret: string } | null;
 }
 
 export default function Webhooks() {
-  const { store, webhooks, current_organization } =
+  const { store, webhooks, new_webhook, current_organization } =
     usePage<WebhooksProps>().props;
   const orgSlug = current_organization?.slug || "";
+  const basePath = `/${orgSlug}/stores/${store.name}/webhooks`;
+  const pingEndpoint = (id: string) =>
+    `/api/stores/${orgSlug}/${store.name}/webhooks/${id}/ping`;
 
   const form = useForm({ url: "" });
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    form.post(`/${orgSlug}/stores/${store.name}/webhooks`, {
+    form.post(basePath, {
       onSuccess: () => form.reset(),
     });
   }
 
   function handleDelete(webhookId: string) {
     if (!window.confirm("Delete this webhook? This cannot be undone.")) return;
-    router.delete(`/${orgSlug}/stores/${store.name}/webhooks/${webhookId}`);
+    router.delete(`${basePath}/${webhookId}`);
   }
 
   return (
@@ -98,6 +107,8 @@ export default function Webhooks() {
             </p>
           </div>
         </div>
+
+        {new_webhook && <SecretReveal webhook={new_webhook} />}
 
         {/* Create form */}
         <form onSubmit={handleSubmit} className="rounded-lg border p-4">
@@ -146,6 +157,8 @@ export default function Webhooks() {
               <WebhookCard
                 key={wh.id}
                 webhook={wh}
+                basePath={basePath}
+                pingEndpoint={pingEndpoint(wh.id)}
                 onDelete={() => handleDelete(wh.id)}
               />
             ))}
@@ -156,36 +169,156 @@ export default function Webhooks() {
   );
 }
 
+function SecretReveal({
+  webhook,
+}: {
+  webhook: { id: string; url: string; secret: string };
+}) {
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    await navigator.clipboard.writeText(webhook.secret).catch(() => undefined);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1500);
+  }
+
+  return (
+    <div
+      id="webhook-secret-reveal"
+      className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-4"
+    >
+      <h3 className="text-sm font-semibold text-foreground">
+        Webhook created — copy your signing secret
+      </h3>
+      <p className="text-xs text-muted-foreground mt-1">
+        Verify deliveries to <span className="font-mono">{webhook.url}</span>{" "}
+        by checking the <span className="font-mono">x-dust-signature</span>{" "}
+        header against this secret. It is shown only once.
+      </p>
+      <div className="mt-3 flex items-center gap-2">
+        <code className="flex-1 rounded-md border bg-background px-3 py-2 font-mono text-sm break-all">
+          {webhook.secret}
+        </code>
+        <Button
+          id="copy-webhook-secret"
+          variant="outline"
+          size="sm"
+          onClick={() => void copy()}
+        >
+          {copied ? (
+            <Check className="w-4 h-4 text-green-600" />
+          ) : (
+            <Copy className="w-4 h-4" />
+          )}
+          {copied ? "Copied" : "Copy"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function WebhookCard({
   webhook,
+  basePath,
+  pingEndpoint,
   onDelete,
 }: {
   webhook: WebhookEntry;
+  basePath: string;
+  pingEndpoint: string;
   onDelete: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [urlDraft, setUrlDraft] = useState(webhook.url);
+  const [pinging, setPinging] = useState(false);
+  const [pingResult, setPingResult] = useState<string | null>(null);
+
+  async function ping() {
+    setPinging(true);
+    setPingResult(null);
+    const res = await fetch(pingEndpoint, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { accept: "application/json", ...(csrfHeader() || {}) },
+    }).catch(() => null);
+    const body = res ? await res.json().catch(() => null) : null;
+    setPinging(false);
+
+    if (body?.ok) {
+      setPingResult(`✓ ${body.status_code} in ${body.response_ms}ms`);
+      // A successful ping reactivates the endpoint server-side.
+      router.reload({ only: ["webhooks"] });
+    } else if (body?.status_code) {
+      setPingResult(`✗ HTTP ${body.status_code}`);
+    } else {
+      setPingResult("✗ unreachable");
+    }
+  }
+
+  function saveUrl(e: React.FormEvent) {
+    e.preventDefault();
+    router.patch(
+      `${basePath}/${webhook.id}`,
+      { url: urlDraft },
+      { onSuccess: () => setEditing(false) },
+    );
+  }
+
+  function reactivate() {
+    router.post(`${basePath}/${webhook.id}/reactivate`);
+  }
 
   return (
     <div className="rounded-lg border">
       <div className="p-4">
         <div className="flex items-start justify-between gap-4">
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2.5">
-              <Badge variant={webhook.active ? "default" : "destructive"}>
-                {webhook.active ? "Active" : "Inactive"}
-              </Badge>
-              <span className="font-mono text-sm truncate" title={webhook.url}>
-                {webhook.url}
-              </span>
-              <a
-                href={webhook.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-muted-foreground hover:text-foreground shrink-0"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            </div>
+            {editing ? (
+              <form onSubmit={saveUrl} className="flex items-center gap-2">
+                <Input
+                  id={`webhook-url-edit-${webhook.id}`}
+                  type="url"
+                  value={urlDraft}
+                  onChange={(e) => setUrlDraft(e.target.value)}
+                  className="h-8 font-mono text-sm"
+                />
+                <Button type="submit" size="sm" disabled={!urlDraft}>
+                  Save
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setEditing(false);
+                    setUrlDraft(webhook.url);
+                  }}
+                >
+                  Cancel
+                </Button>
+              </form>
+            ) : (
+              <div className="flex items-center gap-2.5">
+                <Badge variant={webhook.active ? "default" : "destructive"}>
+                  {webhook.active ? "Active" : "Disabled"}
+                </Badge>
+                <span
+                  className="font-mono text-sm truncate"
+                  title={webhook.url}
+                >
+                  {webhook.url}
+                </span>
+                <a
+                  href={webhook.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-muted-foreground hover:text-foreground shrink-0"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            )}
             <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
               <span>
                 Last delivered seq:{" "}
@@ -201,9 +334,48 @@ function WebhookCard({
                 </span>
               )}
               <span>Created {formatDate(webhook.created_at)}</span>
+              {pingResult && (
+                <span
+                  className={
+                    pingResult.startsWith("✓")
+                      ? "text-green-600"
+                      : "text-destructive"
+                  }
+                >
+                  {pingResult}
+                </span>
+              )}
             </div>
           </div>
           <div className="flex items-center gap-1 shrink-0">
+            {!webhook.active && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={reactivate}
+                title="Re-enable deliveries and reset the failure count"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Re-enable
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => void ping()}
+              disabled={pinging}
+              title="Send a test ping"
+            >
+              <Radio className={`w-4 h-4 ${pinging ? "animate-pulse" : ""}`} />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setEditing(true)}
+              title="Edit URL"
+            >
+              <Pencil className="w-4 h-4" />
+            </Button>
             <Button
               variant="ghost"
               size="icon-sm"
@@ -276,6 +448,13 @@ function WebhookCard({
       )}
     </div>
   );
+}
+
+function csrfHeader(): Record<string, string> | null {
+  if (typeof document === "undefined") return null;
+  const meta = document.querySelector('meta[name="csrf-token"]');
+  const token = meta?.getAttribute("content");
+  return token ? { "x-csrf-token": token } : null;
 }
 
 function StatusBadge({

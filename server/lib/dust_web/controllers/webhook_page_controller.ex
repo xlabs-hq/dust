@@ -1,7 +1,8 @@
 defmodule DustWeb.WebhookPageController do
   use DustWeb, :controller
 
-  alias Dust.{Stores, Webhooks}
+  alias Dust.Stores
+  alias Dust.Webhooks
 
   def index(conn, %{"name" => store_name}) do
     scope = conn.assigns.current_scope
@@ -22,7 +23,10 @@ defmodule DustWeb.WebhookPageController do
         name: store.name,
         full_name: "#{scope.organization.slug}/#{store.name}"
       },
-      webhooks: webhooks_with_deliveries
+      webhooks: webhooks_with_deliveries,
+      # One-time secret reveal: present only on the redirect straight
+      # after create, never persisted into the page otherwise.
+      new_webhook: get_flash_webhook(conn)
     })
   end
 
@@ -33,7 +37,7 @@ defmodule DustWeb.WebhookPageController do
     case Webhooks.create_webhook(store, %{url: url}) do
       {:ok, webhook} ->
         conn
-        |> put_flash(:info, "Webhook created. Secret: #{webhook.secret}")
+        |> put_flash(:webhook_secret, %{id: webhook.id, url: webhook.url, secret: webhook.secret})
         |> redirect(to: "/#{scope.organization.slug}/stores/#{store.name}/webhooks")
 
       {:error, _changeset} ->
@@ -41,6 +45,36 @@ defmodule DustWeb.WebhookPageController do
         |> put_flash(:error, "Invalid webhook URL. Must start with http:// or https://")
         |> redirect(to: "/#{scope.organization.slug}/stores/#{store.name}/webhooks")
     end
+  end
+
+  def update(conn, %{"name" => store_name, "id" => webhook_id, "url" => url}) do
+    scope = conn.assigns.current_scope
+    store = Stores.get_store_by_org_and_name!(scope.organization, store_name)
+
+    case Webhooks.update_webhook_url(webhook_id, store.id, url) do
+      {:ok, _webhook} ->
+        conn
+        |> put_flash(:info, "Webhook URL updated")
+        |> redirect(to: "/#{scope.organization.slug}/stores/#{store.name}/webhooks")
+
+      {:error, _} ->
+        conn
+        |> put_flash(:error, "Invalid webhook URL. Must start with http:// or https://")
+        |> redirect(to: "/#{scope.organization.slug}/stores/#{store.name}/webhooks")
+    end
+  end
+
+  def reactivate(conn, %{"name" => store_name, "id" => webhook_id}) do
+    scope = conn.assigns.current_scope
+    store = Stores.get_store_by_org_and_name!(scope.organization, store_name)
+
+    with {:ok, _webhook} <- Webhooks.get_webhook(webhook_id, store.id) do
+      Webhooks.reactivate(webhook_id)
+    end
+
+    conn
+    |> put_flash(:info, "Webhook re-enabled")
+    |> redirect(to: "/#{scope.organization.slug}/stores/#{store.name}/webhooks")
   end
 
   def delete(conn, %{"name" => store_name, "id" => webhook_id}) do
@@ -51,6 +85,13 @@ defmodule DustWeb.WebhookPageController do
     conn
     |> put_flash(:info, "Webhook deleted")
     |> redirect(to: "/#{scope.organization.slug}/stores/#{store.name}/webhooks")
+  end
+
+  defp get_flash_webhook(conn) do
+    case Phoenix.Flash.get(conn.assigns.flash, :webhook_secret) do
+      %{id: id, url: url, secret: secret} -> %{id: id, url: url, secret: secret}
+      _ -> nil
+    end
   end
 
   defp serialize_webhook(webhook, deliveries) do

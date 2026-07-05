@@ -196,6 +196,8 @@ defmodule DustWeb.Router do
     get "/stores/:name/log", AuditController, :index
     get "/stores/:name/webhooks", WebhookPageController, :index
     post "/stores/:name/webhooks", WebhookPageController, :create
+    patch "/stores/:name/webhooks/:id", WebhookPageController, :update
+    post "/stores/:name/webhooks/:id/reactivate", WebhookPageController, :reactivate
     delete "/stores/:name/webhooks/:id", WebhookPageController, :delete
     resources "/tokens", TokenController, only: [:index, :new, :create, :edit, :update, :delete]
     get "/settings", SettingsController, :index

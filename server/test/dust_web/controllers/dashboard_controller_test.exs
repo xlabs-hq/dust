@@ -25,9 +25,13 @@ defmodule DustWeb.DashboardControllerTest do
     conn = get(conn, ~p"/#{org.slug}")
     assert conn.status == 200
 
-    # The Inertia response should contain the stats
+    # The Inertia response should contain the stats plus usage-vs-limits,
+    # activity, and webhook-health props.
     body = conn.resp_body
     assert body =~ "Dashboard"
+    assert body =~ "retention_days"
+    assert body =~ "activity"
+    assert body =~ "failing"
   end
 
   test "GET /:org requires authentication", %{conn: _conn} do

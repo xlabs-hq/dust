@@ -103,6 +103,33 @@ defmodule Dust.Webhooks do
     |> Repo.update_all(set: [active: true, failure_count: 0])
   end
 
+  @doc "Endpoint counts for an organization: total and failing/disabled."
+  def org_health(organization) do
+    from(w in Webhook,
+      join: s in Dust.Stores.Store,
+      on: s.id == w.store_id,
+      where: s.organization_id == ^organization.id,
+      select: %{
+        total: count(w.id),
+        failing: filter(count(w.id), w.failure_count > 0 or w.active == false)
+      }
+    )
+    |> Repo.one()
+  end
+
+  @doc "Update a webhook's URL."
+  def update_webhook_url(webhook_id, store_id, url) do
+    case get_webhook(webhook_id, store_id) do
+      {:ok, webhook} ->
+        webhook
+        |> Webhook.changeset(%{url: url, store_id: store_id})
+        |> Repo.update()
+
+      error ->
+        error
+    end
+  end
+
   def record_delivery(webhook_id, attrs) do
     %DeliveryLog{
       webhook_id: webhook_id,
