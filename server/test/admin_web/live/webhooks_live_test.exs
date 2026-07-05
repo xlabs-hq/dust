@@ -1,5 +1,7 @@
 defmodule AdminWeb.WebhooksLiveTest do
-  use AdminWeb.ConnCase, async: true
+  # async: false — creates stores, whose SQLite files live in a shared
+  # on-disk data dir.
+  use AdminWeb.ConnCase, async: false
 
   import Dust.AccountsFixtures
 
