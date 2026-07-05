@@ -66,6 +66,17 @@ if config_env() != :test do
     price_pro_yearly: System.get_env("STRIPE_PRICE_PRO_YEARLY"),
     price_team_monthly: System.get_env("STRIPE_PRICE_TEAM_MONTHLY"),
     price_team_yearly: System.get_env("STRIPE_PRICE_TEAM_YEARLY")
+
+  # Per-store SQLite snapshot backups to S3-compatible object storage
+  # (Hetzner Object Storage in prod). Optional: the hourly worker no-ops
+  # when unset. Endpoint is the full bucket URL, e.g.
+  # https://<bucket>.fsn1.your-objectstorage.com — region is the Hetzner
+  # location (fsn1/nbg1/hel1).
+  config :dust, Dust.Backups,
+    endpoint: System.get_env("BACKUP_S3_ENDPOINT"),
+    region: System.get_env("BACKUP_S3_REGION"),
+    access_key_id: System.get_env("BACKUP_S3_ACCESS_KEY_ID"),
+    secret_access_key: System.get_env("BACKUP_S3_SECRET_ACCESS_KEY")
 end
 
 config :dust, DustWeb.Endpoint, http: [port: String.to_integer(System.get_env("PORT", "7755"))]

@@ -11,6 +11,8 @@ defmodule Dust.Stores.Store do
     field :expires_at, :utc_datetime_usec
     field :integrity_alert_at, :utc_datetime_usec
     field :integrity_note, :string
+    field :last_backup_seq, :integer, default: 0
+    field :last_backup_at, :utc_datetime_usec
 
     belongs_to :organization, Dust.Accounts.Organization
 

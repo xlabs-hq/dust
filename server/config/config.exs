@@ -76,7 +76,8 @@ config :dust, Oban,
        {"* * * * *", Dust.Webhooks.CatchUpWorker},
        {"0 3 * * *", Dust.Webhooks.PruneWorker},
        {"* * * * *", Dust.Workers.StoreExpiry},
-       {"30 4 * * *", Dust.Workers.BillingReconciliation}
+       {"30 4 * * *", Dust.Workers.BillingReconciliation},
+       {"15 * * * *", Dust.Workers.StoreBackup}
      ]}
   ]
 
