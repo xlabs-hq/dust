@@ -8,7 +8,7 @@ defmodule DustWeb.Plugs.HostDispatch do
   `AdminWeb.Router`, everything else goes to `DustWeb.Router`.
 
   The admin interface has no in-app authentication by design — access is
-  gated at the perimeter (Cloudflare Access + a Caddy CF-only guard on the
+  gated at the perimeter (HTTP basic auth enforced by the infra Caddy on the
   admin hostname).
   """
 
