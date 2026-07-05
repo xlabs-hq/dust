@@ -73,4 +73,33 @@ defmodule DustWeb.UIChannelTest do
     assert {:error, %{reason: "not_found"}} =
              subscribe_and_join(socket, DustWeb.UIChannel, "ui:store:missing/none")
   end
+
+  test "joining another org's store is rejected", %{socket: socket} do
+    {:ok, outsider} = Accounts.create_user(%{email: "outsider@example.com"})
+
+    {:ok, other_org} =
+      Accounts.create_organization_with_owner(outsider, %{name: "Other", slug: "other-ui-org"})
+
+    {:ok, other_store} = Stores.create_store(other_org, %{name: "private"})
+
+    assert {:error, %{reason: "not_found"}} =
+             subscribe_and_join(socket, DustWeb.UIChannel, "ui:store:#{other_store.id}")
+
+    assert {:error, %{reason: "not_found"}} =
+             subscribe_and_join(
+               socket,
+               DustWeb.UIChannel,
+               "ui:store:other-ui-org/private"
+             )
+  end
+
+  test "joining another org's topic is rejected", %{socket: socket} do
+    {:ok, outsider} = Accounts.create_user(%{email: "outsider2@example.com"})
+
+    {:ok, _other_org} =
+      Accounts.create_organization_with_owner(outsider, %{name: "Other2", slug: "other-ui-org2"})
+
+    assert {:error, %{reason: "not_found"}} =
+             subscribe_and_join(socket, DustWeb.UIChannel, "ui:org:other-ui-org2")
+  end
 end

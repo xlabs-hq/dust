@@ -306,38 +306,45 @@ defmodule Dust.Accounts do
 
   @doc """
   Change a member's role. Demoting the last owner is refused — an org must
-  always have at least one owner.
+  always have at least one owner. The check runs in a transaction with the
+  owner rows locked, so two concurrent demotions can't both slip past it.
   """
   def update_member_role(%OrganizationMembership{} = membership, role)
       when role in ["owner", "admin", "member", "guest"] do
     role = String.to_existing_atom(role)
 
-    if membership.role == :owner and role != :owner and
-         owner_count(membership.organization_id) <= 1 do
-      {:error, :last_owner}
-    else
-      membership
-      |> Ecto.Changeset.change(role: role)
-      |> Repo.update()
-    end
+    Repo.transact(fn ->
+      if membership.role == :owner and role != :owner and
+           locked_owner_count(membership.organization_id) <= 1 do
+        {:error, :last_owner}
+      else
+        membership
+        |> Ecto.Changeset.change(role: role)
+        |> Repo.update()
+      end
+    end)
   end
 
   @doc "Soft-remove a member. The last owner cannot be removed."
   def remove_member(%OrganizationMembership{} = membership) do
-    if membership.role == :owner and owner_count(membership.organization_id) <= 1 do
-      {:error, :last_owner}
-    else
-      membership
-      |> Ecto.Changeset.change(deleted_at: DateTime.utc_now())
-      |> Repo.update()
-    end
+    Repo.transact(fn ->
+      if membership.role == :owner and locked_owner_count(membership.organization_id) <= 1 do
+        {:error, :last_owner}
+      else
+        membership
+        |> Ecto.Changeset.change(deleted_at: DateTime.utc_now())
+        |> Repo.update()
+      end
+    end)
   end
 
-  defp owner_count(organization_id) do
+  defp locked_owner_count(organization_id) do
     from(m in OrganizationMembership,
-      where: m.organization_id == ^organization_id and m.role == :owner and is_nil(m.deleted_at)
+      where: m.organization_id == ^organization_id and m.role == :owner and is_nil(m.deleted_at),
+      lock: "FOR UPDATE"
     )
-    |> Repo.aggregate(:count)
+    |> Repo.all()
+    |> length()
   end
 
   @doc """

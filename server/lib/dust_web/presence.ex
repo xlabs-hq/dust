@@ -65,6 +65,17 @@ defmodule DustWeb.Presence do
     @global_topic |> list() |> map_size()
   end
 
+  @doc "Store ids a device is currently connected to."
+  def device_store_ids(device_id) do
+    case list(@global_topic) do
+      %{^device_id => %{metas: metas}} ->
+        metas |> Enum.map(&Map.get(&1, :store_id)) |> Enum.reject(&is_nil/1) |> Enum.uniq()
+
+      _ ->
+        []
+    end
+  end
+
   defp serialize_client(key, %{kind: "device"} = meta, names) do
     %{
       key: key,

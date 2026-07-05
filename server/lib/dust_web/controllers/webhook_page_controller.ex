@@ -68,13 +68,17 @@ defmodule DustWeb.WebhookPageController do
     scope = conn.assigns.current_scope
     store = Stores.get_store_by_org_and_name!(scope.organization, store_name)
 
-    with {:ok, _webhook} <- Webhooks.get_webhook(webhook_id, store.id) do
-      Webhooks.reactivate(webhook_id)
-    end
+    conn =
+      case Webhooks.get_webhook(webhook_id, store.id) do
+        {:ok, _webhook} ->
+          Webhooks.reactivate(webhook_id)
+          put_flash(conn, :info, "Webhook re-enabled")
 
-    conn
-    |> put_flash(:info, "Webhook re-enabled")
-    |> redirect(to: "/#{scope.organization.slug}/stores/#{store.name}/webhooks")
+        {:error, :not_found} ->
+          put_flash(conn, :error, "Webhook not found")
+      end
+
+    redirect(conn, to: "/#{scope.organization.slug}/stores/#{store.name}/webhooks")
   end
 
   def delete(conn, %{"name" => store_name, "id" => webhook_id}) do

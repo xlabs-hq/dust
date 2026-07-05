@@ -41,4 +41,36 @@ defmodule DustWeb.MemberControllerTest do
     {:ok, reloaded} = Accounts.get_membership_in_org(org, membership.id)
     assert reloaded.role == :member
   end
+
+  test "admins cannot grant the owner role (no self-promotion)", %{org: org} do
+    {:ok, admin} = Accounts.create_user(%{email: "sneaky-admin@example.com"})
+    {:ok, admin_membership} = Accounts.ensure_membership(admin, org, :admin)
+
+    conn =
+      init_test_session(build_conn(), %{user_token: Accounts.generate_user_session_token(admin)})
+
+    patch(conn, ~p"/#{org.slug}/settings/members/#{admin_membership.id}", %{role: "owner"})
+
+    {:ok, reloaded} = Accounts.get_membership_in_org(org, admin_membership.id)
+    assert reloaded.role == :admin
+  end
+
+  test "admins cannot demote or remove owners", %{org: org} do
+    {:ok, admin} = Accounts.create_user(%{email: "admin2@example.com"})
+    {:ok, _} = Accounts.ensure_membership(admin, org, :admin)
+
+    # A second owner so the last-owner guard isn't what stops us.
+    {:ok, owner2} = Accounts.create_user(%{email: "owner2@example.com"})
+    {:ok, owner2_membership} = Accounts.ensure_membership(owner2, org, :owner)
+
+    conn =
+      init_test_session(build_conn(), %{user_token: Accounts.generate_user_session_token(admin)})
+
+    patch(conn, ~p"/#{org.slug}/settings/members/#{owner2_membership.id}", %{role: "member"})
+    {:ok, reloaded} = Accounts.get_membership_in_org(org, owner2_membership.id)
+    assert reloaded.role == :owner
+
+    delete(conn, ~p"/#{org.slug}/settings/members/#{owner2_membership.id}")
+    assert {:ok, _} = Accounts.get_membership_in_org(org, owner2_membership.id)
+  end
 end

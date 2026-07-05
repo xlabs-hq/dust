@@ -4,6 +4,8 @@ defmodule Dust.Stores do
   alias Dust.Repo
   alias Dust.Stores.{Device, Store}
 
+  require Logger
+
   # Stores
 
   def create_store(organization, attrs) do
@@ -171,17 +173,33 @@ defmodule Dust.Stores do
   Permanently delete a store: its Postgres row (tokens, webhooks, and
   counters cascade), its SQLite data file, and its writer process. The
   store must have been loaded via the owning organization.
+
+  Order matters: the row goes first so an in-flight write can't restart
+  the writer and recreate the data file — a restarting writer resolves
+  its path through the (now missing) row and refuses to open.
   """
   def delete_store(%Store{} = store, %Dust.Accounts.Organization{} = org) do
     db_path = Dust.Sync.StoreDB.path(org.slug, store.name)
 
-    Dust.Sync.Writer.stop(store.id)
-
     with {:ok, _} <- Repo.delete(store) do
-      File.rm(db_path)
-      File.rm(db_path <> "-wal")
-      File.rm(db_path <> "-shm")
+      Dust.Sync.Writer.stop(store.id)
+      remove_store_files(db_path)
       :ok
+    end
+  end
+
+  defp remove_store_files(db_path) do
+    for path <- [db_path, db_path <> "-wal", db_path <> "-shm"] do
+      case File.rm(path) do
+        :ok ->
+          :ok
+
+        {:error, :enoent} ->
+          :ok
+
+        {:error, reason} ->
+          Logger.error("Could not remove store data file #{path}: #{inspect(reason)}")
+      end
     end
   end
 

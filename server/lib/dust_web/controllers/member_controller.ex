@@ -6,8 +6,9 @@ defmodule DustWeb.MemberController do
   def update(conn, %{"id" => id, "role" => role}) do
     scope = conn.assigns.current_scope
 
-    with :ok <- require_admin(scope),
+    with {:ok, actor_role} <- require_admin(scope),
          {:ok, membership} <- Accounts.get_membership_in_org(scope.organization, id),
+         :ok <- require_owner_for_owner_changes(actor_role, membership.role, role),
          {:ok, _} <- Accounts.update_member_role(membership, role) do
       conn
       |> put_flash(:info, "Role updated")
@@ -28,8 +29,9 @@ defmodule DustWeb.MemberController do
   def delete(conn, %{"id" => id}) do
     scope = conn.assigns.current_scope
 
-    with :ok <- require_admin(scope),
+    with {:ok, actor_role} <- require_admin(scope),
          {:ok, membership} <- Accounts.get_membership_in_org(scope.organization, id),
+         :ok <- require_owner_for_owner_changes(actor_role, membership.role, nil),
          {:ok, _} <- Accounts.remove_member(membership) do
       conn
       |> put_flash(:info, "Member removed")
@@ -49,8 +51,21 @@ defmodule DustWeb.MemberController do
 
   defp require_admin(scope) do
     case Accounts.get_organization_membership(scope.user, scope.organization) do
-      %{role: role} when role in [:owner, :admin] -> :ok
+      %{role: role} when role in [:owner, :admin] -> {:ok, role}
       _ -> {:error, :forbidden}
+    end
+  end
+
+  # Touching the owner role in either direction — granting it, demoting an
+  # owner, or removing one — is reserved for owners. Otherwise an admin
+  # could promote themselves.
+  defp require_owner_for_owner_changes(:owner, _target_role, _new_role), do: :ok
+
+  defp require_owner_for_owner_changes(_actor, target_role, new_role) do
+    if target_role == :owner or new_role == "owner" do
+      {:error, :forbidden}
+    else
+      :ok
     end
   end
 

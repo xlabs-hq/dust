@@ -9,25 +9,38 @@ defmodule DustWeb.UIChannel do
 
   alias Dust.Stores
 
+  # Joins are org-gated: the socket token carries the organization the
+  # user was browsing, and both topics reveal live activity (changed
+  # paths, presence identities), so a store or org outside that
+  # organization is treated as not found.
   @impl true
   def join("ui:store:" <> store_ref, _params, socket) do
-    case resolve_store(store_ref) do
-      {:ok, store} ->
-        # Subscribe to the same PubSub topic the StoreChannel broadcasts on
-        Phoenix.PubSub.subscribe(Dust.PubSub, "store:#{store_ref}")
-        Phoenix.PubSub.subscribe(Dust.PubSub, DustWeb.Presence.store_topic(store.id))
-        send(self(), :presence_init)
+    with {:ok, store} <- resolve_store(store_ref),
+         true <- store.organization_id == socket.assigns.organization_id do
+      # Subscribe to the same PubSub topic the StoreChannel broadcasts on
+      Phoenix.PubSub.subscribe(Dust.PubSub, "store:#{store_ref}")
+      Phoenix.PubSub.subscribe(Dust.PubSub, DustWeb.Presence.store_topic(store.id))
+      send(self(), :presence_init)
 
-        {:ok, assign(socket, :store_id, store.id)}
-
-      _ ->
-        {:error, %{reason: "not_found"}}
+      {:ok, assign(socket, :store_id, store.id)}
+    else
+      _ -> {:error, %{reason: "not_found"}}
     end
   end
 
   def join("ui:org:" <> org_slug, _params, socket) do
-    Phoenix.PubSub.subscribe(Dust.PubSub, "org_stores:#{org_slug}")
-    {:ok, socket}
+    case Dust.Repo.get_by(Dust.Accounts.Organization, slug: org_slug) do
+      %{id: id} ->
+        if id == socket.assigns.organization_id do
+          Phoenix.PubSub.subscribe(Dust.PubSub, "org_stores:#{org_slug}")
+          {:ok, socket}
+        else
+          {:error, %{reason: "not_found"}}
+        end
+
+      nil ->
+        {:error, %{reason: "not_found"}}
+    end
   end
 
   # Forward store channel broadcasts to the UI client. Ops carry the

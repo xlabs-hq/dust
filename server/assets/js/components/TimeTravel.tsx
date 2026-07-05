@@ -48,16 +48,23 @@ export function TimeTravel({
       return;
     }
     setLoading(true);
+    // Cancelled guard: a slow diff for an earlier scrub position must not
+    // overwrite the result of a later one.
+    let cancelled = false;
     const handle = window.setTimeout(async () => {
       const res = await fetch(`${diffEndpoint}?from_seq=${seq}`, {
         credentials: "same-origin",
         headers: { accept: "application/json" },
       }).catch(() => null);
       const body = res?.ok ? await res.json().catch(() => null) : null;
+      if (cancelled) return;
       setChanges(body ? (body.changes as Change[]) : null);
       setLoading(false);
     }, 300);
-    return () => window.clearTimeout(handle);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(handle);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seq, currentSeq]);
 
