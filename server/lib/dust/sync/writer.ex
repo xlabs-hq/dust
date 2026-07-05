@@ -1,5 +1,10 @@
 defmodule Dust.Sync.Writer do
-  use GenServer
+  # :transient — writers are started on demand (ensure_started) and stop
+  # normally on idle timeout or explicit stop. The default :permanent
+  # restart made the supervisor resurrect them instantly, so the idle
+  # timeout never released anything and StoreExpiry's stop-then-delete
+  # raced a reborn writer recreating the file.
+  use GenServer, restart: :transient
 
   alias Dust.Sync.{StoreDB, ValueCodec}
   alias DustProtocol.Path
@@ -38,20 +43,41 @@ defmodule Dust.Sync.Writer do
     {:via, Registry, {Dust.Sync.WriterRegistry, store_id}}
   end
 
-  defp ensure_started(store_id) do
+  # A writer that just stopped can linger in the registry until the
+  # registry processes its DOWN message; starting can also race another
+  # caller. Retry briefly instead of handing back a dead pid — callers
+  # would otherwise see {:error, {:writer_unavailable, :noproc}} around
+  # every idle-timeout shutdown.
+  defp ensure_started(store_id, attempts \\ 20) do
     case Registry.lookup(Dust.Sync.WriterRegistry, store_id) do
       [{pid, _}] ->
-        pid
+        if Process.alive?(pid) or attempts <= 0 do
+          pid
+        else
+          retry_ensure_started(store_id, attempts)
+        end
 
       [] ->
         case DynamicSupervisor.start_child(
                Dust.Sync.WriterSupervisor,
                {__MODULE__, store_id}
              ) do
-          {:ok, pid} -> pid
-          {:error, {:already_started, pid}} -> pid
+          {:ok, pid} ->
+            pid
+
+          {:error, {:already_started, pid}} ->
+            if Process.alive?(pid) or attempts <= 0 do
+              pid
+            else
+              retry_ensure_started(store_id, attempts)
+            end
         end
     end
+  end
+
+  defp retry_ensure_started(store_id, attempts) do
+    Process.sleep(5)
+    ensure_started(store_id, attempts - 1)
   end
 
   # Server callbacks

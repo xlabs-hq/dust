@@ -35,8 +35,20 @@ defmodule Dust.Sync.SeqRegressionTest do
   defp lose_data_file(store) do
     # Simulate the failure: the SQLite file vanishes (volume loss, repo
     # clean) while Postgres keeps the metadata row.
-    :ok = Writer.stop(store.id)
+    stop_writer(store.id)
     :ok = StoreDB.delete(store.id)
+  end
+
+  defp stop_writer(store_id) do
+    case Registry.lookup(Dust.Sync.WriterRegistry, store_id) do
+      [{pid, _}] ->
+        ref = Process.monitor(pid)
+        :ok = Writer.stop(store_id)
+        assert_receive {:DOWN, ^ref, :process, ^pid, _}
+
+      [] ->
+        :ok
+    end
   end
 
   test "writes resume above the Postgres high-water mark after file loss", %{store: store} do
@@ -102,7 +114,7 @@ defmodule Dust.Sync.SeqRegressionTest do
 
   test "healthy restarts do not trip the guard", %{store: store} do
     write(store.id, "keys/k1", 1)
-    :ok = Writer.stop(store.id)
+    stop_writer(store.id)
 
     write(store.id, "keys/k2", 2)
 
