@@ -39,6 +39,7 @@ defmodule Dust.Admin.Overview do
       mrr_cents: mrr_cents(),
       paid_subscription_count: paid_subscription_count(),
       failing_webhook_count: failing_webhook_count(),
+      integrity_alert_count: Dust.Stores.count_integrity_alerts(),
       oban_states: oban_states(),
       recent_orgs: recent_orgs()
     }

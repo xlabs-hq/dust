@@ -39,6 +39,11 @@ defmodule AdminWeb.StoreDetailLive do
      )}
   end
 
+  def handle_event("acknowledge_integrity_alert", _params, socket) do
+    {:ok, store} = Dust.Stores.acknowledge_integrity_alert(socket.assigns.store)
+    {:noreply, assign(socket, store: Repo.preload(store, :organization))}
+  end
+
   def handle_event("entries_next", _params, socket) do
     page = socket.assigns.entries_page + 1
     entries = load_entries(socket.assigns.store.id, page)
@@ -107,6 +112,29 @@ defmodule AdminWeb.StoreDetailLive do
         <span>Entries: <span class="font-medium text-gray-700">{@entry_count}</span></span>
         <span>Ops: <span class="font-medium text-gray-700">{@op_count}</span></span>
         <span>ID: <code class="text-xs bg-gray-100 px-1 py-0.5 rounded">{@store.id}</code></span>
+      </div>
+    </div>
+
+    <div
+      :if={@store.integrity_alert_at}
+      id="integrity-alert-banner"
+      class="mb-6 rounded border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
+    >
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <span class="font-semibold">Data integrity alert</span>
+          ({Calendar.strftime(@store.integrity_alert_at, "%Y-%m-%d %H:%M")} UTC):
+          {@store.integrity_note}. The seq floor was fast-forwarded so sync consumers
+          keep working, but data written before the alert may be lost — consider
+          restoring from a backup.
+        </div>
+        <button
+          id="acknowledge-integrity-alert"
+          phx-click="acknowledge_integrity_alert"
+          class="shrink-0 rounded border border-red-300 bg-white px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
+        >
+          Acknowledge
+        </button>
       </div>
     </div>
 

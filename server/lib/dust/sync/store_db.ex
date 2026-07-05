@@ -36,6 +36,11 @@ defmodule Dust.Sync.StoreDB do
     snapshot_data TEXT NOT NULL,
     inserted_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
   );
+
+  CREATE TABLE IF NOT EXISTS store_meta (
+    k TEXT PRIMARY KEY,
+    v TEXT NOT NULL
+  );
   """
 
   def store_data_dir, do: store_data_dir_config()
@@ -77,6 +82,52 @@ defmodule Dust.Sync.StoreDB do
   @doc "Close a SQLite connection."
   def close(conn) do
     Exqlite.Sqlite3.close(conn)
+  end
+
+  @doc """
+  Read an integer from the store_meta key/value table. Returns 0 when the
+  key — or the table itself — is absent, so read-only connections to
+  files created before store_meta existed stay safe.
+  """
+  def get_meta_int(conn, key) do
+    if meta_table_exists?(conn) do
+      {:ok, stmt} = Exqlite.Sqlite3.prepare(conn, "SELECT v FROM store_meta WHERE k = ?")
+      :ok = Exqlite.Sqlite3.bind(stmt, [key])
+
+      value =
+        case Exqlite.Sqlite3.step(conn, stmt) do
+          {:row, [v]} -> String.to_integer(v)
+          _ -> 0
+        end
+
+      :ok = Exqlite.Sqlite3.release(conn, stmt)
+      value
+    else
+      0
+    end
+  end
+
+  @doc "Upsert an integer into the store_meta key/value table."
+  def put_meta_int(conn, key, value) when is_integer(value) do
+    {:ok, stmt} =
+      Exqlite.Sqlite3.prepare(conn, "INSERT OR REPLACE INTO store_meta (k, v) VALUES (?, ?)")
+
+    :ok = Exqlite.Sqlite3.bind(stmt, [key, Integer.to_string(value)])
+    :done = Exqlite.Sqlite3.step(conn, stmt)
+    :ok = Exqlite.Sqlite3.release(conn, stmt)
+    :ok
+  end
+
+  defp meta_table_exists?(conn) do
+    {:ok, stmt} =
+      Exqlite.Sqlite3.prepare(
+        conn,
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'store_meta'"
+      )
+
+    exists? = match?({:row, _}, Exqlite.Sqlite3.step(conn, stmt))
+    :ok = Exqlite.Sqlite3.release(conn, stmt)
+    exists?
   end
 
   # Stamped onto fresh SQLite files so future tooling can tell a newly

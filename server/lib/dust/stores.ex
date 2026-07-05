@@ -142,6 +142,42 @@ defmodule Dust.Stores do
     %{stores: stats.stores, tokens: tokens_count, entries: stats.entries}
   end
 
+  # Data integrity
+
+  @doc """
+  The high-water seq Postgres has seen for this store. Used by the
+  Writer's seq-regression guard; 0 when the store row is missing.
+  """
+  def persisted_current_seq(store_id) do
+    from(s in Store, where: s.id == ^store_id, select: s.current_seq)
+    |> Repo.one() || 0
+  end
+
+  @doc """
+  Flag a store as having a data-integrity problem (lost/replaced data
+  file). Keeps the first alert's timestamp and note if one is already
+  outstanding, so the operator sees when the problem began.
+  """
+  def flag_integrity_alert(store_id, note) do
+    from(s in Store, where: s.id == ^store_id and is_nil(s.integrity_alert_at))
+    |> Repo.update_all(set: [integrity_alert_at: DateTime.utc_now(), integrity_note: note])
+
+    :ok
+  end
+
+  @doc "Clear an integrity alert after the operator has reviewed it."
+  def acknowledge_integrity_alert(%Store{} = store) do
+    store
+    |> Ecto.Changeset.change(integrity_alert_at: nil, integrity_note: nil)
+    |> Repo.update()
+  end
+
+  @doc "Count of stores with an outstanding integrity alert."
+  def count_integrity_alerts do
+    from(s in Store, where: not is_nil(s.integrity_alert_at))
+    |> Repo.aggregate(:count)
+  end
+
   # Devices
 
   def ensure_device(device_id, user_id \\ nil) do

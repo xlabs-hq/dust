@@ -74,16 +74,30 @@ defmodule AdminWeb.HomeLive do
       </div>
 
       <div class="bg-white shadow rounded-lg p-5">
-        <h2 class="text-sm font-semibold text-gray-900 mb-3">Webhooks</h2>
-        <div class="flex items-center justify-between text-sm">
-          <span class="text-gray-600">Failing or disabled endpoints</span>
-          <span class={[
-            "font-medium",
-            if(@stats.failing_webhook_count > 0, do: "text-red-600", else: "text-gray-900")
-          ]}>
-            {@stats.failing_webhook_count}
-          </span>
-        </div>
+        <h2 class="text-sm font-semibold text-gray-900 mb-3">Data health</h2>
+        <dl class="space-y-2">
+          <div class="flex items-center justify-between text-sm">
+            <dt class="text-gray-600">Failing or disabled webhooks</dt>
+            <dd class={[
+              "font-medium",
+              if(@stats.failing_webhook_count > 0, do: "text-red-600", else: "text-gray-900")
+            ]}>
+              {@stats.failing_webhook_count}
+            </dd>
+          </div>
+          <div class="flex items-center justify-between text-sm">
+            <dt class="text-gray-600">Store integrity alerts</dt>
+            <dd
+              id="integrity-alert-count"
+              class={[
+                "font-medium",
+                if(@stats.integrity_alert_count > 0, do: "text-red-600", else: "text-gray-900")
+              ]}
+            >
+              {@stats.integrity_alert_count}
+            </dd>
+          </div>
+        </dl>
       </div>
     </div>
 

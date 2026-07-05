@@ -430,7 +430,10 @@ defmodule Dust.Sync do
     with_read_conn(store_id, fn conn ->
       ops_seq = query_one_int(conn, "SELECT max(store_seq) FROM store_ops")
       snap_seq = query_one_int(conn, "SELECT max(snapshot_seq) FROM store_snapshots")
-      max(ops_seq, snap_seq)
+      # seq_floor covers files rebuilt after data loss: the Writer fast-
+      # forwards it to the Postgres high-water mark so seq never regresses.
+      floor = StoreDB.get_meta_int(conn, "seq_floor")
+      ops_seq |> max(snap_seq) |> max(floor)
     end) || 0
   end
 

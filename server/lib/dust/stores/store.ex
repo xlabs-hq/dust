@@ -9,6 +9,8 @@ defmodule Dust.Stores.Store do
     field :current_seq, :integer, default: 0
     field :file_storage_bytes, :integer, default: 0
     field :expires_at, :utc_datetime_usec
+    field :integrity_alert_at, :utc_datetime_usec
+    field :integrity_note, :string
 
     belongs_to :organization, Dust.Accounts.Organization
 

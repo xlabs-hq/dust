@@ -4,6 +4,8 @@ defmodule Dust.Sync.Writer do
   alias Dust.Sync.{StoreDB, ValueCodec}
   alias DustProtocol.Path
 
+  require Logger
+
   @idle_timeout :timer.minutes(15)
 
   def start_link(store_id) do
@@ -58,15 +60,49 @@ defmodule Dust.Sync.Writer do
   def init(store_id) do
     case StoreDB.write_conn(store_id) do
       {:ok, db} ->
+        seq_floor = check_seq_regression(store_id, db)
+
         # `lease_deadlines`: path => monotonic-ms deadline. Used for the
         # steal/expiry decision so a forward wall-clock (NTP) jump can't
         # expire a live lease early. SQLite still stores wall-clock
         # `expires_at` for clients + as the post-restart fallback (an empty
         # map after restart falls back to wall-clock, conservatively).
-        {:ok, %{store_id: store_id, db: db, lease_deadlines: %{}}, @idle_timeout}
+        {:ok, %{store_id: store_id, db: db, lease_deadlines: %{}, seq_floor: seq_floor},
+         @idle_timeout}
 
       {:error, reason} ->
         {:stop, reason}
+    end
+  end
+
+  # Every write mirrors current_seq to Postgres after the SQLite commit,
+  # so Postgres <= SQLite in healthy operation. SQLite behind Postgres has
+  # exactly one meaning: the data file was lost, truncated, or replaced
+  # (including a deliberate restore from backup). Persist the Postgres seq
+  # as a floor so new writes continue above the old high-water mark —
+  # consumers that remember last_store_seq recover instead of silently
+  # ignoring everything below it — and flag the store for the operator.
+  defp check_seq_regression(store_id, db) do
+    ops_seq = query_one_int(db, "SELECT max(store_seq) FROM store_ops")
+    snap_seq = query_one_int(db, "SELECT max(snapshot_seq) FROM store_snapshots")
+    floor = StoreDB.get_meta_int(db, "seq_floor")
+    sqlite_seq = ops_seq |> max(snap_seq) |> max(floor)
+
+    pg_seq = Dust.Stores.persisted_current_seq(store_id)
+
+    if pg_seq > sqlite_seq do
+      note = "seq regression detected: sqlite=#{sqlite_seq} postgres=#{pg_seq}"
+
+      Logger.error(
+        "Store data file lost or replaced — store_id: #{store_id}, #{note}. " <>
+          "Fast-forwarding seq floor to #{pg_seq}."
+      )
+
+      :ok = StoreDB.put_meta_int(db, "seq_floor", pg_seq)
+      Dust.Stores.flag_integrity_alert(store_id, note)
+      pg_seq
+    else
+      floor
     end
   end
 
@@ -122,7 +158,7 @@ defmodule Dust.Sync.Writer do
   defp update_lease_deadlines(deadlines, _attrs, _result, _mono), do: deadlines
 
   defp do_write_txn(state, attrs, mono_now, wall_now) do
-    %{store_id: store_id, db: db, lease_deadlines: deadlines} = state
+    %{store_id: store_id, db: db, lease_deadlines: deadlines, seq_floor: seq_floor} = state
     metadata = %{store_id: store_id, op: attrs.op, path: attrs.path}
 
     :telemetry.span([:dust, :write], metadata, fn ->
@@ -135,7 +171,7 @@ defmodule Dust.Sync.Writer do
           # Get current max store_seq from ops AND snapshots
           ops_seq = query_one_int(db, "SELECT max(store_seq) FROM store_ops")
           snap_seq = query_one_int(db, "SELECT max(snapshot_seq) FROM store_snapshots")
-          current_seq = max(ops_seq, snap_seq)
+          current_seq = ops_seq |> max(snap_seq) |> max(seq_floor)
           next_seq = current_seq + 1
 
           if attrs.op in [:lease, :renew, :release] do
@@ -166,7 +202,7 @@ defmodule Dust.Sync.Writer do
   end
 
   defp do_batch_write(state, ops_attrs) do
-    %{store_id: store_id, db: db} = state
+    %{store_id: store_id, db: db, seq_floor: seq_floor} = state
     metadata = %{store_id: store_id, batch_size: length(ops_attrs)}
 
     :telemetry.span([:dust, :batch_write], metadata, fn ->
@@ -174,7 +210,7 @@ defmodule Dust.Sync.Writer do
         sqlite_transaction(db, fn ->
           ops_seq = query_one_int(db, "SELECT max(store_seq) FROM store_ops")
           snap_seq = query_one_int(db, "SELECT max(snapshot_seq) FROM store_snapshots")
-          start_seq = max(ops_seq, snap_seq)
+          start_seq = ops_seq |> max(snap_seq) |> max(seq_floor)
 
           ops_attrs
           |> Enum.with_index()
