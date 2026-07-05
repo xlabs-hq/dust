@@ -81,13 +81,14 @@ jobs:
         working-directory: server
         run: mix compile
 
-      # The root layout renders a PhoenixVite.Components.assets block
+      # The root layouts render a PhoenixVite.Components.assets block
       # that reads priv/static/.vite/manifest.json. Locally that file
       # is produced by `mix assets.build` (which needs bun); in CI we
       # don't need real assets — every test that touches this code
       # path is asserting controller behaviour, not asset paths — so
-      # we drop in a minimal manifest covering the two names the
-      # layout references.
+      # we drop in a minimal manifest covering every name the layouts
+      # reference. DustWeb uses js/app.js + css/app.css; AdminWeb's
+      # root layout references js/admin.js + css/admin.css.
       - name: Write placeholder Vite manifest
         working-directory: server
         run: |
@@ -95,7 +96,9 @@ jobs:
           cat > priv/static/.vite/manifest.json <<'JSON'
           {
             "js/app.js": { "file": "assets/app.js" },
-            "css/app.css": { "file": "assets/app.css" }
+            "css/app.css": { "file": "assets/app.css" },
+            "js/admin.js": { "file": "assets/admin.js" },
+            "css/admin.css": { "file": "assets/admin.css" }
           }
           JSON
 
