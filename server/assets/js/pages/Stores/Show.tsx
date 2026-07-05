@@ -20,6 +20,10 @@ import {
   type ChangeSignal,
   type TreeEntry,
 } from "@/components/StoreExplorer";
+import {
+  PresenceStrip,
+  type PresenceClient,
+} from "@/components/PresenceStrip";
 import type { SharedProps } from "@/types";
 import {
   ArrowLeft,
@@ -75,6 +79,19 @@ export default function StoreShow() {
   // The explorer patches itself from this signal; the header stats and
   // op log still come through an Inertia partial reload.
   const [signal, setSignal] = React.useState<ChangeSignal | null>(null);
+  const [clients, setClients] = React.useState<PresenceClient[]>([]);
+
+  useChannelEvent<{ clients: PresenceClient[] }>(
+    channel,
+    "presence",
+    (payload) => setClients(payload?.clients ?? []),
+  );
+
+  function handleRenamed(deviceId: string, name: string) {
+    setClients((prev) =>
+      prev.map((c) => (c.device_id === deviceId ? { ...c, name } : c)),
+    );
+  }
 
   useChannelEvent<ChangedPayload>(channel, "changed", (payload) => {
     router.reload({ only: ["store", "ops", "current_seq"] });
@@ -170,6 +187,13 @@ export default function StoreShow() {
               Seq {current_seq} · {store.entry_count}{" "}
               {store.entry_count === 1 ? "entry" : "entries"}
             </p>
+            <div className="mt-2">
+              <PresenceStrip
+                clients={clients}
+                orgSlug={orgSlug}
+                onRenamed={handleRenamed}
+              />
+            </div>
           </div>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" asChild>

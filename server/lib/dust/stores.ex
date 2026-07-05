@@ -205,6 +205,33 @@ defmodule Dust.Stores do
 
   # Devices
 
+  @doc "Map of device_id => name for the given device ids."
+  def device_names(device_ids) when is_list(device_ids) do
+    from(d in Device,
+      where: d.device_id in ^device_ids,
+      select: {d.device_id, d.name}
+    )
+    |> Repo.all()
+    |> Map.new()
+  end
+
+  @doc """
+  Set a human-readable name for a device. Device ids are client-generated
+  UUIDs, so cross-org collisions are not a practical concern; the name is
+  cosmetic display metadata.
+  """
+  def rename_device(device_id, name) do
+    case Repo.get_by(Device, device_id: device_id) do
+      nil ->
+        {:error, :not_found}
+
+      device ->
+        device
+        |> Device.changeset(%{name: name})
+        |> Repo.update()
+    end
+  end
+
   def ensure_device(device_id, user_id \\ nil) do
     case Repo.get_by(Device, device_id: device_id) do
       nil ->

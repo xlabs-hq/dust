@@ -200,6 +200,7 @@ defmodule DustWeb.Router do
     post "/stores/:name/webhooks/:id/reactivate", WebhookPageController, :reactivate
     delete "/stores/:name/webhooks/:id", WebhookPageController, :delete
     resources "/tokens", TokenController, only: [:index, :new, :create, :edit, :update, :delete]
+    patch "/devices/:device_id", DeviceController, :update
     get "/settings", SettingsController, :index
     post "/billing/checkout", BillingController, :checkout
     post "/billing/portal", BillingController, :portal

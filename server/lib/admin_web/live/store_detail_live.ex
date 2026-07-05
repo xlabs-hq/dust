@@ -27,6 +27,7 @@ defmodule AdminWeb.StoreDetailLive do
      assign(socket,
        page_title: "Store: #{store.name}",
        store: store,
+       connected: DustWeb.Presence.store_clients(store.id),
        entries: entries,
        ops: ops,
        entry_count: entry_count,
@@ -112,6 +113,18 @@ defmodule AdminWeb.StoreDetailLive do
         <span>Entries: <span class="font-medium text-gray-700">{@entry_count}</span></span>
         <span>Ops: <span class="font-medium text-gray-700">{@op_count}</span></span>
         <span>ID: <code class="text-xs bg-gray-100 px-1 py-0.5 rounded">{@store.id}</code></span>
+      </div>
+      <div :if={@connected != []} id="connected-clients" class="mt-3 flex flex-wrap gap-1.5">
+        <span class="text-xs text-gray-500 self-center">Connected now:</span>
+        <span
+          :for={client <- @connected}
+          class="inline-flex items-center gap-1 rounded-full border border-gray-200 bg-white px-2 py-0.5 text-xs text-gray-700"
+          title={client.device_id}
+        >
+          {client.name || (client.device_id && String.slice(client.device_id, 0, 8)) ||
+            "viewer"}
+          <span class="text-gray-400">({client.kind})</span>
+        </span>
       </div>
     </div>
 

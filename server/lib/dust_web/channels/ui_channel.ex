@@ -15,6 +15,8 @@ defmodule DustWeb.UIChannel do
       {:ok, store} ->
         # Subscribe to the same PubSub topic the StoreChannel broadcasts on
         Phoenix.PubSub.subscribe(Dust.PubSub, "store:#{store_ref}")
+        Phoenix.PubSub.subscribe(Dust.PubSub, DustWeb.Presence.store_topic(store.id))
+        send(self(), :presence_init)
 
         {:ok, assign(socket, :store_id, store.id)}
 
@@ -53,8 +55,40 @@ defmodule DustWeb.UIChannel do
     {:noreply, socket}
   end
 
+  # Track the browser tab as a viewer, then send the initial client list.
+  def handle_info(:presence_init, socket) do
+    :ok =
+      DustWeb.Presence.track_viewer(
+        self(),
+        socket.assigns.store_id,
+        socket.assigns.user_id,
+        viewer_label(socket)
+      )
+
+    push_presence(socket)
+    {:noreply, socket}
+  end
+
+  def handle_info(%Phoenix.Socket.Broadcast{event: "presence_diff"}, socket) do
+    if socket.assigns[:store_id], do: push_presence(socket)
+    {:noreply, socket}
+  end
+
   def handle_info(_msg, socket) do
     {:noreply, socket}
+  end
+
+  defp push_presence(socket) do
+    push(socket, "presence", %{
+      clients: DustWeb.Presence.store_clients(socket.assigns.store_id)
+    })
+  end
+
+  defp viewer_label(socket) do
+    case Dust.Repo.get(Dust.Accounts.User, socket.assigns.user_id) do
+      %{email: email} -> email |> String.split("@") |> hd()
+      _ -> "viewer"
+    end
   end
 
   defp resolve_store(store_ref) do

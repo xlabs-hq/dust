@@ -26,6 +26,7 @@ defmodule DustWeb.StoreChannel do
     with {:ok, store} <- resolve_store(store_ref),
          :ok <- AccessTokens.authorize_store(store_token, store, "entries:read") do
       send(self(), {:catch_up, last_seq})
+      send(self(), :track_presence)
 
       current_seq = Sync.current_seq(store.id)
 
@@ -359,6 +360,17 @@ defmodule DustWeb.StoreChannel do
   defp lease_aware_reply(%{store_seq: seq}), do: %{store_seq: seq}
 
   @impl true
+  def handle_info(:track_presence, socket) do
+    :ok =
+      DustWeb.Presence.track_device(
+        self(),
+        socket.assigns.store_id,
+        socket.assigns.device_id
+      )
+
+    {:noreply, socket}
+  end
+
   def handle_info({:catch_up, last_seq}, socket) do
     store_id = socket.assigns.store_id
 

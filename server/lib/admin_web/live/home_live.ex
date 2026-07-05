@@ -10,12 +10,22 @@ defmodule AdminWeb.HomeLive do
       Process.send_after(self(), :refresh, @refresh_ms)
     end
 
-    {:ok, assign(socket, page_title: "Overview", stats: Overview.snapshot())}
+    {:ok,
+     assign(socket,
+       page_title: "Overview",
+       stats: Overview.snapshot(),
+       connected_now: DustWeb.Presence.connected_count()
+     )}
   end
 
   def handle_info(:refresh, socket) do
     Process.send_after(self(), :refresh, @refresh_ms)
-    {:noreply, assign(socket, stats: Overview.snapshot())}
+
+    {:noreply,
+     assign(socket,
+       stats: Overview.snapshot(),
+       connected_now: DustWeb.Presence.connected_count()
+     )}
   end
 
   def render(assigns) do
@@ -76,6 +86,10 @@ defmodule AdminWeb.HomeLive do
       <div class="bg-white shadow rounded-lg p-5">
         <h2 class="text-sm font-semibold text-gray-900 mb-3">Data health</h2>
         <dl class="space-y-2">
+          <div class="flex items-center justify-between text-sm">
+            <dt class="text-gray-600">Clients connected now</dt>
+            <dd id="connected-now" class="font-medium text-gray-900">{@connected_now}</dd>
+          </div>
           <div class="flex items-center justify-between text-sm">
             <dt class="text-gray-600">Failing or disabled webhooks</dt>
             <dd class={[

@@ -12,6 +12,7 @@ defmodule Dust.Application do
       Dust.Repo,
       {DNSCluster, query: Application.get_env(:dust, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Dust.PubSub},
+      DustWeb.Presence,
       {Registry, keys: :unique, name: Dust.Sync.WriterRegistry},
       {DynamicSupervisor, name: Dust.Sync.WriterSupervisor, strategy: :one_for_one},
       {Dust.RateLimiter, [clean_period: 60_000]},
