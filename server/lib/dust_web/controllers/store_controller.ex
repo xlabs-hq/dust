@@ -23,7 +23,8 @@ defmodule DustWeb.StoreController do
     |> render_inertia("Stores/Show", %{
       store: serialize_store(store, scope.organization),
       ops: serialize_ops(ops),
-      current_seq: current_seq
+      current_seq: current_seq,
+      earliest_seq: time_travel_floor(store.id)
     })
   end
 
@@ -73,6 +74,15 @@ defmodule DustWeb.StoreController do
       expires_at: store.expires_at,
       entry_count: Dust.Sync.entry_count(store.id)
     }
+  end
+
+  # The oldest seq rollback/diff can reach: the latest snapshot if one
+  # exists (compaction pruned older ops), otherwise the earliest op.
+  defp time_travel_floor(store_id) do
+    case Dust.Sync.get_latest_snapshot(store_id) do
+      %{snapshot_seq: seq} -> seq
+      _ -> Dust.Sync.earliest_op_seq(store_id) || 0
+    end
   end
 
   defp serialize_ops(ops) do

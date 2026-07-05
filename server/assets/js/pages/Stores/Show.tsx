@@ -24,10 +24,12 @@ import {
   PresenceStrip,
   type PresenceClient,
 } from "@/components/PresenceStrip";
+import { TimeTravel } from "@/components/TimeTravel";
 import type { SharedProps } from "@/types";
 import {
   ArrowLeft,
   FileText,
+  History,
   Plus,
   ScrollText,
   Webhook,
@@ -56,6 +58,7 @@ interface StoreShowProps extends SharedProps {
   store: Store;
   ops: Op[];
   current_seq: number;
+  earliest_seq: number;
 }
 
 interface ChangedPayload {
@@ -65,11 +68,19 @@ interface ChangedPayload {
 }
 
 export default function StoreShow() {
-  const { store, ops, current_seq, current_organization, socket_token } =
-    usePage<StoreShowProps>().props;
+  const {
+    store,
+    ops,
+    current_seq,
+    earliest_seq,
+    current_organization,
+    socket_token,
+  } = usePage<StoreShowProps>().props;
   const orgSlug = current_organization?.slug || "";
   const entriesEndpoint = `/api/stores/${orgSlug}/${store.name}/entries`;
   const logEndpoint = `/api/stores/${orgSlug}/${store.name}/log`;
+  const diffEndpoint = `/api/stores/${orgSlug}/${store.name}/diff`;
+  const rollbackEndpoint = `/api/stores/${orgSlug}/${store.name}/rollback`;
 
   const { channel } = useChannel({
     token: socket_token as string | null,
@@ -216,6 +227,10 @@ export default function StoreShow() {
               <ScrollText className="w-4 h-4" />
               Op Log
             </TabsTrigger>
+            <TabsTrigger value="time" className="gap-1.5">
+              <History className="w-4 h-4" />
+              Time travel
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="data" className="space-y-3">
@@ -300,6 +315,15 @@ export default function StoreShow() {
                 </div>
               </>
             )}
+          </TabsContent>
+          <TabsContent value="time">
+            <TimeTravel
+              diffEndpoint={diffEndpoint}
+              rollbackEndpoint={rollbackEndpoint}
+              currentSeq={current_seq}
+              earliestSeq={earliest_seq}
+              onRolledBack={() => refreshAfterWrite(null)}
+            />
           </TabsContent>
         </Tabs>
 
