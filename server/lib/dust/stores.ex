@@ -167,6 +167,24 @@ defmodule Dust.Stores do
     Map.put(totals, :largest_store, largest)
   end
 
+  @doc """
+  Permanently delete a store: its Postgres row (tokens, webhooks, and
+  counters cascade), its SQLite data file, and its writer process. The
+  store must have been loaded via the owning organization.
+  """
+  def delete_store(%Store{} = store, %Dust.Accounts.Organization{} = org) do
+    db_path = Dust.Sync.StoreDB.path(org.slug, store.name)
+
+    Dust.Sync.Writer.stop(store.id)
+
+    with {:ok, _} <- Repo.delete(store) do
+      File.rm(db_path)
+      File.rm(db_path <> "-wal")
+      File.rm(db_path <> "-shm")
+      :ok
+    end
+  end
+
   # Data integrity
 
   @doc """

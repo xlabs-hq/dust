@@ -46,6 +46,30 @@ defmodule DustWeb.StoreControllerTest do
     end
   end
 
+  describe "delete" do
+    test "deletes the store, its rows, and its data file", %{conn: conn, org: org} do
+      {:ok, store} = Stores.create_store(org, %{name: "doomed"})
+
+      {:ok, _} =
+        Dust.Sync.write(store.id, %{
+          op: :set,
+          path: "k",
+          value: 1,
+          device_id: "d",
+          client_op_id: "o1"
+        })
+
+      db_path = Dust.Sync.StoreDB.path(org.slug, store.name)
+      assert File.exists?(db_path)
+
+      conn = delete(conn, ~p"/#{org.slug}/stores/#{store.name}")
+      assert redirected_to(conn) == "/#{org.slug}/stores"
+
+      refute File.exists?(db_path)
+      assert Dust.Repo.get(Stores.Store, store.id) == nil
+    end
+  end
+
   describe "create" do
     test "creates a store and redirects", %{conn: conn, org: org} do
       conn = post(conn, ~p"/#{org.slug}/stores", %{name: "new-store"})

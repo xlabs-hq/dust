@@ -28,10 +28,12 @@ import { TimeTravel } from "@/components/TimeTravel";
 import type { SharedProps } from "@/types";
 import {
   ArrowLeft,
+  Download,
   FileText,
   History,
   Plus,
   ScrollText,
+  Trash2,
   Webhook,
 } from "lucide-react";
 
@@ -139,6 +141,14 @@ export default function StoreShow() {
     setSignal({ path, op: null, n: Date.now() });
   }
 
+  function handleDeleteStore() {
+    const answer = window.prompt(
+      `Deleting a store is permanent — its data, tokens, and webhooks all go with it.\n\nType "${store.name}" to confirm:`,
+    );
+    if (answer !== store.name) return;
+    router.delete(`/${orgSlug}/stores/${store.name}`);
+  }
+
   async function handleDelete(entry: TreeEntry) {
     if (!window.confirm(`Delete ${entry.path}?`)) return;
 
@@ -212,6 +222,27 @@ export default function StoreShow() {
                 <Webhook className="w-4 h-4" />
                 Webhooks
               </Link>
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <a
+                href={`/api/stores/${orgSlug}/${store.name}/export`}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Download a JSON export of this store"
+              >
+                <Download className="w-4 h-4" />
+                Export
+              </a>
+            </Button>
+            <Button
+              id="delete-store"
+              variant="outline"
+              size="sm"
+              className="text-destructive hover:text-destructive"
+              onClick={handleDeleteStore}
+            >
+              <Trash2 className="w-4 h-4" />
+              Delete
             </Button>
           </div>
         </div>

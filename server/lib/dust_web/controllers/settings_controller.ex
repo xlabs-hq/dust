@@ -15,9 +15,32 @@ defmodule DustWeb.SettingsController do
         slug: org.slug,
         inserted_at: org.inserted_at
       },
-      members: serialize_members(memberships),
+      members: serialize_members(memberships, scope.user),
+      can_manage_members: can_manage_members?(scope),
+      mcp_sessions: serialize_mcp_sessions(scope.user),
       billing: serialize_billing(org)
     })
+  end
+
+  defp can_manage_members?(scope) do
+    case Dust.Accounts.get_organization_membership(scope.user, scope.organization) do
+      %{role: role} when role in [:owner, :admin] -> true
+      _ -> false
+    end
+  end
+
+  defp serialize_mcp_sessions(user) do
+    user.id
+    |> Dust.MCP.Sessions.list_active_for_user()
+    |> Enum.map(fn session ->
+      %{
+        id: session.id,
+        client_name: session.client_name,
+        client_version: session.client_version,
+        last_activity_at: session.last_activity_at,
+        expires_at: session.expires_at
+      }
+    end)
   end
 
   defp serialize_billing(org) do
@@ -40,13 +63,14 @@ defmodule DustWeb.SettingsController do
     }
   end
 
-  defp serialize_members(memberships) do
+  defp serialize_members(memberships, current_user) do
     Enum.map(memberships, fn m ->
       %{
         id: m.id,
         email: m.user.email,
         name: user_display_name(m.user),
         role: m.role,
+        is_you: m.user.id == current_user.id,
         inserted_at: m.inserted_at
       }
     end)

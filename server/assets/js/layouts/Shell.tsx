@@ -3,6 +3,7 @@ import { Link, usePage } from "@inertiajs/react";
 import { toast } from "sonner";
 import { UserMenu } from "@/components/UserMenu";
 import { OrganizationSwitcher } from "@/components/OrganizationSwitcher";
+import { CommandPalette } from "@/components/CommandPalette";
 import { Toaster } from "@/components/ui/Toaster";
 import type { SharedProps } from "@/types";
 import { Database, Key, Settings, Menu, X } from "lucide-react";
@@ -80,6 +81,7 @@ export function Shell({ children }: ShellProps) {
   return (
     <div className="min-h-screen bg-background">
       <Toaster />
+      <CommandPalette orgSlug={orgSlug} />
 
       {/* Mobile menu overlay */}
       {mobileMenuOpen && (

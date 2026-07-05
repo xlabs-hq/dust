@@ -193,7 +193,11 @@ defmodule DustWeb.Router do
     pipe_through [:browser, :require_authenticated_user, :assign_org_to_scope, :inertia]
 
     get "/", DashboardController, :index
-    resources "/stores", StoreController, only: [:index, :show, :new, :create], param: "name"
+
+    resources "/stores", StoreController,
+      only: [:index, :show, :new, :create, :delete],
+      param: "name"
+
     get "/stores/:name/log", AuditController, :index
     get "/stores/:name/webhooks", WebhookPageController, :index
     post "/stores/:name/webhooks", WebhookPageController, :create
@@ -203,6 +207,9 @@ defmodule DustWeb.Router do
     resources "/tokens", TokenController, only: [:index, :new, :create, :edit, :update, :delete]
     patch "/devices/:device_id", DeviceController, :update
     get "/settings", SettingsController, :index
+    patch "/settings/members/:id", MemberController, :update
+    delete "/settings/members/:id", MemberController, :delete
+    delete "/settings/mcp-sessions/:id", McpSessionController, :delete
     post "/billing/checkout", BillingController, :checkout
     post "/billing/portal", BillingController, :portal
   end

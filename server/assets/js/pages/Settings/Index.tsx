@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Head, usePage } from "@inertiajs/react";
+import { Head, router, usePage } from "@inertiajs/react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import {
@@ -25,7 +25,16 @@ interface Member {
   email: string;
   name: string | null;
   role: string;
+  is_you: boolean;
   inserted_at: string;
+}
+
+interface McpSession {
+  id: string;
+  client_name: string | null;
+  client_version: string | null;
+  last_activity_at: string;
+  expires_at: string;
 }
 
 interface BillingInfo {
@@ -48,11 +57,14 @@ interface SettingsProps extends SharedProps {
     inserted_at: string;
   };
   members: Member[];
+  can_manage_members: boolean;
+  mcp_sessions: McpSession[];
   billing: BillingInfo;
 }
 
 export default function SettingsIndex() {
-  const { organization, members, billing } = usePage<SettingsProps>().props;
+  const { organization, members, can_manage_members, mcp_sessions, billing } =
+    usePage<SettingsProps>().props;
 
   return (
     <>
@@ -103,31 +115,154 @@ export default function SettingsIndex() {
                   <TableHead>Name</TableHead>
                   <TableHead>Role</TableHead>
                   <TableHead>Joined</TableHead>
+                  <TableHead />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {members.map((member) => (
-                  <TableRow key={member.id}>
-                    <TableCell className="font-medium">
-                      {member.email}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {member.name || "--"}
-                    </TableCell>
-                    <TableCell>
-                      <RoleBadge role={member.role} />
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {formatDate(member.inserted_at)}
-                    </TableCell>
-                  </TableRow>
+                  <MemberRow
+                    key={member.id}
+                    member={member}
+                    slug={organization.slug}
+                    canManage={can_manage_members}
+                  />
                 ))}
               </TableBody>
             </Table>
           </CardContent>
         </Card>
+
+        <Card id="mcp-clients">
+          <CardHeader>
+            <CardTitle>Connected AI clients</CardTitle>
+            <CardDescription>
+              MCP clients (Claude, Cursor, ChatGPT…) authorized to act as you
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {mcp_sessions.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No MCP clients connected. Point one at{" "}
+                <code className="font-mono text-xs">
+                  {typeof window !== "undefined"
+                    ? `${window.location.origin}/mcp`
+                    : "/mcp"}
+                </code>{" "}
+                to get started.
+              </p>
+            ) : (
+              <ul className="divide-y">
+                {mcp_sessions.map((session) => (
+                  <li
+                    key={session.id}
+                    className="flex items-center gap-3 py-2.5 text-sm"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <span className="font-medium">
+                        {session.client_name || "Unknown client"}
+                      </span>
+                      {session.client_version && (
+                        <span className="ml-1.5 text-xs text-muted-foreground">
+                          v{session.client_version}
+                        </span>
+                      )}
+                      <p className="text-xs text-muted-foreground">
+                        Last active {formatDate(session.last_activity_at)} ·
+                        expires {formatDate(session.expires_at)}
+                      </p>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            "Disconnect this client? It will need to re-authorize.",
+                          )
+                        ) {
+                          router.delete(
+                            `/${organization.slug}/settings/mcp-sessions/${session.id}`,
+                          );
+                        }
+                      }}
+                    >
+                      Disconnect
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </>
+  );
+}
+
+const ROLES = ["owner", "admin", "member", "guest"];
+
+function MemberRow({
+  member,
+  slug,
+  canManage,
+}: {
+  member: Member;
+  slug: string;
+  canManage: boolean;
+}) {
+  return (
+    <TableRow>
+      <TableCell className="font-medium">
+        {member.email}
+        {member.is_you && (
+          <span className="ml-1.5 text-xs text-muted-foreground">(you)</span>
+        )}
+      </TableCell>
+      <TableCell className="text-muted-foreground">
+        {member.name || "--"}
+      </TableCell>
+      <TableCell>
+        {canManage ? (
+          <select
+            id={`member-role-${member.id}`}
+            value={member.role}
+            onChange={(e) =>
+              router.patch(`/${slug}/settings/members/${member.id}`, {
+                role: e.target.value,
+              })
+            }
+            className="rounded-md border bg-background px-2 py-1 text-sm capitalize"
+          >
+            {ROLES.map((role) => (
+              <option key={role} value={role}>
+                {role}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <RoleBadge role={member.role} />
+        )}
+      </TableCell>
+      <TableCell className="text-muted-foreground">
+        {formatDate(member.inserted_at)}
+      </TableCell>
+      <TableCell className="text-right">
+        {canManage && !member.is_you && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground hover:text-destructive"
+            onClick={() => {
+              if (window.confirm(`Remove ${member.email} from the organization?`)) {
+                router.delete(`/${slug}/settings/members/${member.id}`);
+              }
+            }}
+          >
+            Remove
+          </Button>
+        )}
+      </TableCell>
+    </TableRow>
   );
 }
 

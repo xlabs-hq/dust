@@ -63,6 +63,27 @@ defmodule Dust.MCP.Sessions do
     |> Repo.one()
   end
 
+  @doc "Active bearer-phase MCP sessions for a user, most recent first."
+  def list_active_for_user(user_id) do
+    now = DateTime.utc_now()
+
+    from(s in Session,
+      where:
+        s.user_id == ^user_id and is_nil(s.invalidated_at) and s.expires_at > ^now and
+          not is_nil(s.access_token_hash),
+      order_by: [desc: s.last_activity_at]
+    )
+    |> Repo.all()
+  end
+
+  @doc "Fetch one of the user's own sessions by row id."
+  def get_user_session(user_id, id) do
+    case Repo.get_by(Session, id: id, user_id: user_id) do
+      nil -> {:error, :not_found}
+      session -> {:ok, session}
+    end
+  end
+
   def invalidate(%Session{} = session) do
     session
     |> Session.changeset(%{invalidated_at: DateTime.utc_now()})

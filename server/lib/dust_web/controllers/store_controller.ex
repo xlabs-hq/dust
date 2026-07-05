@@ -76,6 +76,23 @@ defmodule DustWeb.StoreController do
     }
   end
 
+  def delete(conn, %{"name" => store_name}) do
+    scope = conn.assigns.current_scope
+    store = Dust.Stores.get_store_by_org_and_name!(scope.organization, store_name)
+
+    case Dust.Stores.delete_store(store, scope.organization) do
+      :ok ->
+        conn
+        |> put_flash(:info, "Store #{store.name} deleted")
+        |> redirect(to: "/#{scope.organization.slug}/stores")
+
+      {:error, _} ->
+        conn
+        |> put_flash(:error, "Could not delete the store.")
+        |> redirect(to: "/#{scope.organization.slug}/stores/#{store.name}")
+    end
+  end
+
   # The oldest seq rollback/diff can reach: the latest snapshot if one
   # exists (compaction pruned older ops), otherwise the earliest op.
   defp time_travel_floor(store_id) do

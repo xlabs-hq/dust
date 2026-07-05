@@ -289,6 +289,57 @@ defmodule Dust.Accounts do
     |> Repo.all()
   end
 
+  @doc "Fetch an active membership in an org by its id."
+  def get_membership_in_org(%Organization{} = org, membership_id) do
+    membership =
+      from(m in OrganizationMembership,
+        where: m.id == ^membership_id and m.organization_id == ^org.id and is_nil(m.deleted_at),
+        preload: [:user]
+      )
+      |> Repo.one()
+
+    case membership do
+      nil -> {:error, :not_found}
+      membership -> {:ok, membership}
+    end
+  end
+
+  @doc """
+  Change a member's role. Demoting the last owner is refused — an org must
+  always have at least one owner.
+  """
+  def update_member_role(%OrganizationMembership{} = membership, role)
+      when role in ["owner", "admin", "member", "guest"] do
+    role = String.to_existing_atom(role)
+
+    if membership.role == :owner and role != :owner and
+         owner_count(membership.organization_id) <= 1 do
+      {:error, :last_owner}
+    else
+      membership
+      |> Ecto.Changeset.change(role: role)
+      |> Repo.update()
+    end
+  end
+
+  @doc "Soft-remove a member. The last owner cannot be removed."
+  def remove_member(%OrganizationMembership{} = membership) do
+    if membership.role == :owner and owner_count(membership.organization_id) <= 1 do
+      {:error, :last_owner}
+    else
+      membership
+      |> Ecto.Changeset.change(deleted_at: DateTime.utc_now())
+      |> Repo.update()
+    end
+  end
+
+  defp owner_count(organization_id) do
+    from(m in OrganizationMembership,
+      where: m.organization_id == ^organization_id and m.role == :owner and is_nil(m.deleted_at)
+    )
+    |> Repo.aggregate(:count)
+  end
+
   @doc """
   Lists a user's active memberships with the organization preloaded, so callers
   can show each org alongside the user's role in it. Ordered by org slug.
