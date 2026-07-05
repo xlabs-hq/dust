@@ -17,7 +17,8 @@ defmodule AdminWeb.OrgDetailLive do
        stores: Stores.list_stores(org),
        plan_names: Limits.plan_names(),
        pending_plan: nil,
-       plan_notice: nil
+       plan_notice: nil,
+       subscription: Dust.Billing.Stripe.get_subscription(org)
      )
      |> assign_limits()}
   end
@@ -113,6 +114,17 @@ defmodule AdminWeb.OrgDetailLive do
           <dd class="font-medium text-gray-900">{@limits.retention_days} days</dd>
         </div>
       </dl>
+
+      <div
+        :if={@subscription && @subscription.status in Dust.Billing.Subscription.entitled_statuses()}
+        id="live-subscription-warning"
+        class="mb-4 rounded border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+      >
+        This organization has a <span class="font-semibold">live Stripe subscription</span>
+        ({@subscription.plan}/{@subscription.interval}, {@subscription.status}). A manual plan
+        override here will be reverted by the next Stripe webhook or the nightly billing
+        reconciliation — use it only for temporary support fixes; comps belong in Stripe.
+      </div>
 
       <div class="border-t border-gray-100 pt-4">
         <p class="text-sm text-gray-500 mb-2">Change plan</p>

@@ -92,14 +92,17 @@ defmodule AdminWeb.OpsLive do
 
   def render(assigns) do
     ~H"""
-    <h1 class="text-2xl font-bold text-gray-900 mb-6">Global Op Log</h1>
+    <h1 class="text-2xl font-bold text-gray-900 mb-1">Op Log</h1>
+    <p class="text-sm text-gray-500 mb-6">
+      Ops live in per-store databases — pick a store to inspect its log.
+    </p>
 
     <%!-- Filters --%>
     <form phx-change="filter" class="mb-6 flex flex-wrap gap-4 items-end">
       <div>
         <label class="block text-sm font-medium text-gray-700 mb-1">Store</label>
         <select name="store_id" class="border border-gray-300 rounded px-3 py-1.5 text-sm bg-white">
-          <option value="">All stores</option>
+          <option value="">Select a store…</option>
           <option :for={{id, label} <- @stores} value={id} selected={@filters[:store_id] == id}>
             {label}
           </option>

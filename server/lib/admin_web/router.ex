@@ -23,6 +23,8 @@ defmodule AdminWeb.Router do
     live "/stores", StoresLive, :index
     live "/stores/:id", StoreDetailLive, :show
     live "/ops", OpsLive, :index
+    live "/billing", BillingLive, :index
+    live "/webhooks", WebhooksLive, :index
 
     oban_dashboard("/oban")
   end
