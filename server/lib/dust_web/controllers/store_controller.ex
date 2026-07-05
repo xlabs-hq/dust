@@ -15,7 +15,6 @@ defmodule DustWeb.StoreController do
   def show(conn, %{"name" => store_name}) do
     scope = conn.assigns.current_scope
     store = Dust.Stores.get_store_by_org_and_name!(scope.organization, store_name)
-    entries = Dust.Sync.get_entries_page(store.id, limit: 100)
     ops = Dust.Sync.get_ops_page(store.id, limit: 50)
     current_seq = Dust.Sync.current_seq(store.id)
 
@@ -23,7 +22,6 @@ defmodule DustWeb.StoreController do
     |> assign(:page_title, store.name)
     |> render_inertia("Stores/Show", %{
       store: serialize_store(store, scope.organization),
-      entries: serialize_entries(entries),
       ops: serialize_ops(ops),
       current_seq: current_seq
     })
@@ -75,17 +73,6 @@ defmodule DustWeb.StoreController do
       expires_at: store.expires_at,
       entry_count: Dust.Sync.entry_count(store.id)
     }
-  end
-
-  defp serialize_entries(entries) do
-    Enum.map(entries, fn entry ->
-      %{
-        path: entry.path,
-        value: entry.value,
-        type: entry.type,
-        seq: entry.seq
-      }
-    end)
   end
 
   defp serialize_ops(ops) do

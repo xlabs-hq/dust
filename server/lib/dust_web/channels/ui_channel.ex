@@ -28,10 +28,17 @@ defmodule DustWeb.UIChannel do
     {:ok, socket}
   end
 
-  # Forward store channel broadcasts to the UI client
+  # Forward store channel broadcasts to the UI client. Ops carry the
+  # changed path so the explorer can patch and pulse the affected key
+  # instead of reloading; consumers that ignore the payload keep working.
   @impl true
-  def handle_info(%Phoenix.Socket.Broadcast{event: "event"}, socket) do
-    push(socket, "changed", %{})
+  def handle_info(%Phoenix.Socket.Broadcast{event: "event", payload: payload}, socket) do
+    push(socket, "changed", %{
+      path: Map.get(payload, :path),
+      op: Map.get(payload, :op),
+      store_seq: Map.get(payload, :store_seq)
+    })
+
     {:noreply, socket}
   end
 

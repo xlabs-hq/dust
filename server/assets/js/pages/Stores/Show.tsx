@@ -15,23 +15,19 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import GettingStartedSnippets from "@/components/GettingStartedSnippets";
 import { EntryEditor } from "@/components/EntryEditor";
+import {
+  StoreExplorer,
+  type ChangeSignal,
+  type TreeEntry,
+} from "@/components/StoreExplorer";
 import type { SharedProps } from "@/types";
 import {
   ArrowLeft,
   FileText,
-  Pencil,
   Plus,
   ScrollText,
-  Trash2,
   Webhook,
 } from "lucide-react";
-
-interface Entry {
-  path: string;
-  value: unknown;
-  type: string;
-  seq: number;
-}
 
 interface Op {
   store_seq: number;
@@ -54,50 +50,68 @@ interface Store {
 
 interface StoreShowProps extends SharedProps {
   store: Store;
-  entries: Entry[];
   ops: Op[];
   current_seq: number;
 }
 
+interface ChangedPayload {
+  path?: string | null;
+  op?: string | null;
+  store_seq?: number | null;
+}
+
 export default function StoreShow() {
-  const { store, entries, ops, current_seq, current_organization, socket_token } =
+  const { store, ops, current_seq, current_organization, socket_token } =
     usePage<StoreShowProps>().props;
   const orgSlug = current_organization?.slug || "";
   const entriesEndpoint = `/api/stores/${orgSlug}/${store.name}/entries`;
+  const logEndpoint = `/api/stores/${orgSlug}/${store.name}/log`;
 
   const { channel } = useChannel({
     token: socket_token as string | null,
     topic: `ui:store:${store.full_name}`,
   });
 
-  useChannelEvent(channel, "changed", () => {
-    router.reload({ only: ["store", "entries", "ops", "current_seq"] });
+  // The explorer patches itself from this signal; the header stats and
+  // op log still come through an Inertia partial reload.
+  const [signal, setSignal] = React.useState<ChangeSignal | null>(null);
+
+  useChannelEvent<ChangedPayload>(channel, "changed", (payload) => {
+    router.reload({ only: ["store", "ops", "current_seq"] });
+    setSignal({
+      path: payload?.path ?? null,
+      op: payload?.op ?? null,
+      n: Date.now(),
+    });
   });
 
   // Editor state — a single modal handles both create and edit. When
-  // editingPath is null we're in "create" mode; otherwise we're editing
+  // editingEntry is null we're in "create" mode; otherwise we're editing
   // the entry whose path matches.
   const [editorOpen, setEditorOpen] = React.useState(false);
-  const [editingEntry, setEditingEntry] = React.useState<Entry | null>(null);
+  const [editingEntry, setEditingEntry] = React.useState<TreeEntry | null>(
+    null,
+  );
 
   function openCreate() {
     setEditingEntry(null);
     setEditorOpen(true);
   }
 
-  function openEdit(entry: Entry) {
+  function openEdit(entry: TreeEntry) {
     setEditingEntry(entry);
     setEditorOpen(true);
   }
 
-  function refreshAfterWrite() {
-    // The channel-driven `changed` event will also fire, but reloading
+  function refreshAfterWrite(path: string | null) {
+    // The channel-driven `changed` event will also fire, but signalling
     // here closes the optimistic gap: the user sees their change land
     // immediately, not "soon after the WebSocket round-trips."
-    router.reload({ only: ["store", "entries", "ops", "current_seq"] });
+    router.reload({ only: ["store", "ops", "current_seq"] });
+    setSignal({ path, op: null, n: Date.now() });
   }
 
-  async function handleDelete(entry: Entry) {
+  async function handleDelete(entry: TreeEntry) {
     if (!window.confirm(`Delete ${entry.path}?`)) return;
 
     try {
@@ -119,7 +133,7 @@ export default function StoreShow() {
       }
 
       toast.success(`Deleted ${entry.path}`);
-      refreshAfterWrite();
+      refreshAfterWrite(entry.path);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Network error — please retry");
     }
@@ -188,63 +202,19 @@ export default function StoreShow() {
               </Button>
             </div>
 
-            {entries.length === 0 ? (
+            {store.entry_count === 0 ? (
               <GettingStartedSnippets
                 storeFullName={store.full_name}
                 orgSlug={orgSlug}
               />
             ) : (
-              <div className="rounded-lg border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Path</TableHead>
-                      <TableHead>Value</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead className="text-right">Seq</TableHead>
-                      <TableHead className="w-[1%] text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {entries.map((entry) => (
-                      <TableRow key={entry.path}>
-                        <TableCell className="font-mono text-sm">
-                          {entry.path}
-                        </TableCell>
-                        <TableCell className="max-w-xs">
-                          <span className="font-mono text-xs text-muted-foreground truncate block">
-                            {truncateJson(entry.value)}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline">{entry.type}</Badge>
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {entry.seq}
-                        </TableCell>
-                        <TableCell className="text-right whitespace-nowrap">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Edit ${entry.path}`}
-                            onClick={() => openEdit(entry)}
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Delete ${entry.path}`}
-                            onClick={() => handleDelete(entry)}
-                          >
-                            <Trash2 className="w-4 h-4 text-destructive" />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+              <StoreExplorer
+                entriesEndpoint={entriesEndpoint}
+                logEndpoint={logEndpoint}
+                signal={signal}
+                onEdit={openEdit}
+                onDelete={(entry) => void handleDelete(entry)}
+              />
             )}
           </TabsContent>
 
@@ -316,7 +286,7 @@ export default function StoreShow() {
           endpoint={entriesEndpoint}
           path={editingEntry?.path}
           initialValue={editingEntry?.value}
-          onSaved={refreshAfterWrite}
+          onSaved={(path) => refreshAfterWrite(path)}
         />
       </div>
     </>
@@ -334,12 +304,6 @@ function OpBadge({ op }: { op: string }) {
   const variant =
     op === "delete" ? "destructive" : op === "merge" ? "secondary" : "default";
   return <Badge variant={variant}>{op}</Badge>;
-}
-
-function truncateJson(value: unknown): string {
-  const str = JSON.stringify(value);
-  if (str.length > 80) return str.slice(0, 80) + "...";
-  return str;
 }
 
 function formatDateTime(iso: string): string {
