@@ -46,8 +46,7 @@ env:
     STORE_DATA_DIR: "/app/data/stores"
     DB_SSL: "true"
     BACKUP_S3_REGION: "hel1"
-    # Fill in once the production bucket exists — backups no-op until set:
-    # BACKUP_S3_ENDPOINT: "https://<bucket>.hel1.your-objectstorage.com"
+    BACKUP_S3_ENDPOINT: "https://dust.hel1.your-objectstorage.com"
   secret:
     - SECRET_KEY_BASE
     - DATABASE_URL

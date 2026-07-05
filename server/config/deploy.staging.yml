@@ -46,9 +46,7 @@ env:
     STORE_DATA_DIR: "/app/data/stores"
     DB_SSL: "true"
     BACKUP_S3_REGION: "hel1"
-    # Fill in once the staging bucket exists (use a separate bucket from
-    # production — object keys are stores/<org>/<store> and would collide):
-    # BACKUP_S3_ENDPOINT: "https://<bucket>.hel1.your-objectstorage.com"
+    BACKUP_S3_ENDPOINT: "https://dust-staging.hel1.your-objectstorage.com"
   secret:
     - SECRET_KEY_BASE
     - DATABASE_URL
