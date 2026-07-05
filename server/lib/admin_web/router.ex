@@ -1,6 +1,8 @@
 defmodule AdminWeb.Router do
   use AdminWeb, :router
 
+  import Oban.Web.Router
+
   pipeline :browser do
     plug :accepts, ["html"]
     plug :fetch_session
@@ -13,7 +15,7 @@ defmodule AdminWeb.Router do
   scope "/", AdminWeb do
     pipe_through :browser
 
-    live "/", OrgsLive, :index
+    live "/", HomeLive, :index
     live "/orgs", OrgsLive, :index
     live "/orgs/:id", OrgDetailLive, :show
     live "/users", UsersLive, :index
@@ -21,5 +23,7 @@ defmodule AdminWeb.Router do
     live "/stores", StoresLive, :index
     live "/stores/:id", StoreDetailLive, :show
     live "/ops", OpsLive, :index
+
+    oban_dashboard("/oban")
   end
 end

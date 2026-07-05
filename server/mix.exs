@@ -67,6 +67,7 @@ defmodule Dust.MixProject do
 
       # Background jobs
       {:oban, "~> 2.18"},
+      {:oban_web, "~> 2.12"},
 
       # Rate limiting
       {:hammer, "~> 7.3"},
