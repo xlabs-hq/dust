@@ -26,17 +26,6 @@ config :dust, DustWeb.Endpoint,
   pubsub_server: Dust.PubSub,
   live_view: [signing_salt: "LwuhSsXS"]
 
-# Configure the admin endpoint
-config :dust, AdminWeb.Endpoint,
-  url: [host: "localhost"],
-  adapter: Bandit.PhoenixAdapter,
-  render_errors: [
-    formats: [html: DustWeb.ErrorHTML, json: DustWeb.ErrorJSON],
-    layout: false
-  ],
-  pubsub_server: Dust.PubSub,
-  live_view: [signing_salt: "dust_admin_lv_salt"]
-
 # WorkOS is configured in runtime.exs (needs env vars loaded from .env)
 
 # Configure the mailer

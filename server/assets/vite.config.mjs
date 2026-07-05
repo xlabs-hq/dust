@@ -8,8 +8,9 @@ export default defineConfig({
   server: {
     port: 5288,
     strictPort: true,
-    // Allow connections from both main (7755) and admin (7766) endpoints
-    cors: { origin: ["http://localhost:7755", "http://localhost:7766"] },
+    // Allow connections from the app (localhost) and admin (admin.localhost) hosts,
+    // both served by the single endpoint on port 7755.
+    cors: { origin: ["http://localhost:7755", "http://admin.localhost:7755"] },
   },
   optimizeDeps: {
     include: ["phoenix", "phoenix_html", "phoenix_live_view"],

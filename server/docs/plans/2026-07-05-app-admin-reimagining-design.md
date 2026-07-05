@@ -17,9 +17,9 @@ tracking, webhook operations, usage limits) have no surface at all.*
 
 ## Non-goals
 
-- Admin authentication — handled structurally by Cloudflare Access in
-  front of the admin host; the public cannot reach port 7766. Do not add
-  in-app auth.
+- Admin authentication — handled structurally at the perimeter (Cloudflare
+  Access + a Caddy CF-only guard on the admin hostname), so direct-to-origin
+  traffic to the admin host is blocked. Do not add in-app auth.
 - New sync-engine capabilities. Everything here is UI over existing
   contexts (plus small read-model helpers).
 - Mobile-first work beyond keeping the existing responsive shell intact.

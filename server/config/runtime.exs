@@ -23,7 +23,6 @@ end
 # script that automatically sets the env var above.
 if System.get_env("PHX_SERVER") do
   config :dust, DustWeb.Endpoint, server: true
-  config :dust, AdminWeb.Endpoint, server: true
 end
 
 # Configure WorkOS. In test we provide harmless placeholder values so unset
@@ -81,9 +80,6 @@ end
 
 config :dust, DustWeb.Endpoint, http: [port: String.to_integer(System.get_env("PORT", "7755"))]
 
-config :dust, AdminWeb.Endpoint,
-  http: [port: String.to_integer(System.get_env("ADMIN_PORT", "7766"))]
-
 if config_env() == :prod do
   config :dust,
          :mcp_base_url,
@@ -125,7 +121,9 @@ if config_env() == :prod do
   host = System.get_env("PHX_HOST") || "example.com"
   admin_host = System.get_env("ADMIN_HOST") || "admin.example.com"
   port = String.to_integer(System.get_env("PORT") || "7755")
-  admin_port = String.to_integer(System.get_env("ADMIN_PORT") || "7766")
+
+  # Host used by DustWeb.Plugs.HostDispatch to route to AdminWeb.Router.
+  config :dust, :admin_host, admin_host
 
   config :dust, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
 
@@ -142,19 +140,10 @@ if config_env() == :prod do
       ip: {0, 0, 0, 0, 0, 0, 0, 0},
       port: port
     ],
-    secret_key_base: secret_key_base
-
-  config :dust, AdminWeb.Endpoint,
-    url: [host: admin_host, port: 443, scheme: "https"],
-    http: [
-      ip: {0, 0, 0, 0, 0, 0, 0, 0},
-      port: admin_port
-    ],
     secret_key_base: secret_key_base,
-    check_origin: [
-      "//#{admin_host}",
-      "//localhost"
-    ]
+    # Both the main and admin hosts are served by this endpoint. Without the
+    # admin host here, admin LiveView websockets fail the default origin check.
+    check_origin: ["//#{host}", "//#{admin_host}"]
 
   # ## SSL Support
   #

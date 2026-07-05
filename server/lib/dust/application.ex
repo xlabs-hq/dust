@@ -18,8 +18,7 @@ defmodule Dust.Application do
       {Dust.RateLimiter, [clean_period: 60_000]},
       {Oban, Application.fetch_env!(:dust, Oban)},
       # Start to serve requests, typically the last entry
-      DustWeb.Endpoint,
-      AdminWeb.Endpoint
+      DustWeb.Endpoint
     ]
 
     # See https://hexdocs.pm/elixir/Supervisor.html
@@ -33,7 +32,6 @@ defmodule Dust.Application do
   @impl true
   def config_change(changed, _new, removed) do
     DustWeb.Endpoint.config_change(changed, removed)
-    AdminWeb.Endpoint.config_change(changed, removed)
     :ok
   end
 end

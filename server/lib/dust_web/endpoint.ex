@@ -69,5 +69,5 @@ defmodule DustWeb.Endpoint do
   plug Plug.Session, @session_options
   plug :fetch_session
   plug Inertia.Plug
-  plug DustWeb.Router
+  plug DustWeb.Plugs.HostDispatch
 end

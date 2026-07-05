@@ -20,7 +20,9 @@ registry:
 
 proxy:
   ssl: false
-  host: staging.dustlayer.io
+  hosts:
+    - staging.dustlayer.io
+    - staging-admin.dustlayer.io
   app_port: 7755
   healthcheck:
     path: /healthz
@@ -42,7 +44,6 @@ env:
     PHX_HOST: staging.dustlayer.io
     PORT: "7755"
     ADMIN_HOST: staging-admin.dustlayer.io
-    ADMIN_PORT: "7766"
     STORE_DATA_DIR: "/app/data/stores"
     DB_SSL: "true"
     BACKUP_S3_REGION: "hel1"

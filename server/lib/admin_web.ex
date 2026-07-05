@@ -74,7 +74,7 @@ defmodule AdminWeb do
   def verified_routes do
     quote do
       use Phoenix.VerifiedRoutes,
-        endpoint: AdminWeb.Endpoint,
+        endpoint: DustWeb.Endpoint,
         router: AdminWeb.Router,
         statics: AdminWeb.static_paths()
     end

@@ -492,10 +492,14 @@ mix assets.deploy          # Build and minify for production
 - `Dust.Webhooks` - Event delivery to external systems
 - `Dust.Accounts` - User/organization management via WorkOS
 
-### Dual-Endpoint Architecture
+### Single-Endpoint, Host-Dispatched Architecture
 
-- **DustWeb** (port 7755) - Main app using React + Inertia.js
-- **AdminWeb** (port 7766) - Admin interface using Phoenix LiveView
+- **DustWeb** (port 7755) - the single Phoenix endpoint. `DustWeb.Plugs.HostDispatch`
+  selects the router by request host.
+- **DustWeb.Router** - main app using React + Inertia.js (host `dustlayer.io`).
+- **AdminWeb.Router** - admin interface using Phoenix LiveView, reached on the
+  admin host (`admin.dustlayer.io`; dev `admin.localhost:7755`). No in-app auth:
+  access is gated at the perimeter by Cloudflare Access + a Caddy CF-only guard.
 
 ## Must-dos
 
@@ -510,7 +514,7 @@ mix assets.deploy          # Build and minify for production
 
 ## Inertia/React UI
 
-The main user-facing frontend uses Inertia.js and React. All new UI work should target that. The admin LiveViews are a separate concern on port 7766.
+The main user-facing frontend uses Inertia.js and React. All new UI work should target that. The admin LiveViews are a separate concern reached on the admin host (`admin.dustlayer.io`; dev `admin.localhost:7755`).
 
 ## Tools
 
