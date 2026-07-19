@@ -22,3 +22,4 @@ node_modules/
 # Local editor/MCP configs
 .mcp.json
 .zed/
+.worktrees/
