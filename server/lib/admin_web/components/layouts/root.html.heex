@@ -16,7 +16,7 @@
       to_url={
         if PhoenixVite.Components.has_vite_watcher?(DustWeb.Endpoint),
           do: fn p -> "http://localhost:5288#{p}" end,
-          else: &DustWeb.Endpoint.static_path/1
+          else: &Function.identity/1
       }
     />
   </head>
