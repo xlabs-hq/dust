@@ -180,7 +180,7 @@ export default function StoreShow() {
   return (
     <>
       <Head title={store.full_name} />
-      <div className="space-y-6">
+      <div id="store-detail-page" className="space-y-6">
         {/* Header */}
         <div className="flex items-start gap-4">
           <Button variant="ghost" size="icon" asChild>

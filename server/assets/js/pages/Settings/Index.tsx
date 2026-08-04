@@ -69,7 +69,7 @@ export default function SettingsIndex() {
   return (
     <>
       <Head title="Settings" />
-      <div className="space-y-6">
+      <div id="settings-page" className="space-y-6">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             Settings

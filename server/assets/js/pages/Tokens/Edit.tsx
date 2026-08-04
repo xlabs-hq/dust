@@ -79,7 +79,7 @@ export default function TokensEdit() {
   return (
     <>
       <Head title="Edit Token" />
-      <div className="max-w-3xl space-y-6">
+      <div id="token-edit-page" className="max-w-3xl space-y-6">
         <div className="flex items-center gap-4">
           <Button variant="ghost" size="icon" asChild>
             <Link href={`/${orgSlug}/tokens`}>

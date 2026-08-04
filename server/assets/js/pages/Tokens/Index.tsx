@@ -49,7 +49,7 @@ export default function TokensIndex() {
   return (
     <>
       <Head title="Tokens" />
-      <div className="space-y-6">
+      <div id="tokens-page" className="space-y-6">
         <div className="flex items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">

@@ -83,7 +83,7 @@ export default function Webhooks() {
   return (
     <>
       <Head title={`Webhooks - ${store.name}`} />
-      <div className="space-y-6">
+      <div id="webhooks-page" className="space-y-6">
         {/* Header */}
         <div className="flex items-start gap-4">
           <Button variant="ghost" size="icon" asChild>
@@ -350,6 +350,7 @@ function WebhookCard({
           <div className="flex items-center gap-1 shrink-0">
             {!webhook.active && (
               <Button
+                id="reactivate-webhook"
                 variant="outline"
                 size="sm"
                 onClick={reactivate}

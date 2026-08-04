@@ -26,7 +26,10 @@ function Landing() {
         <style>{`html, body { background-color: oklch(15% 0.012 75); }`}</style>
       </Head>
 
-      <div className="min-h-screen bg-night font-sans text-fog-dim antialiased selection:bg-ember/25 selection:text-fog">
+      <div
+        id="landing-page"
+        className="min-h-screen bg-night font-sans text-fog-dim antialiased selection:bg-ember/25 selection:text-fog"
+      >
         {/* Nav */}
         <header className="relative z-10 mx-auto flex max-w-5xl items-center justify-between px-6 py-5">
           <a href="/" className="text-fog transition-colors hover:text-ember">

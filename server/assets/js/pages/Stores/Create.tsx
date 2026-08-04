@@ -41,7 +41,7 @@ export default function StoresCreate() {
   return (
     <>
       <Head title="Create Store" />
-      <div className="space-y-6 max-w-lg">
+      <div id="store-create-page" className="space-y-6 max-w-lg">
         <div className="flex items-center gap-4">
           <Button variant="ghost" size="icon" asChild>
             <Link href={`/${orgSlug}/stores`}>
@@ -93,7 +93,11 @@ export default function StoresCreate() {
               <Button variant="outline" asChild>
                 <Link href={`/${orgSlug}/stores`}>Cancel</Link>
               </Button>
-              <Button type="submit" disabled={!isValid || submitting}>
+              <Button
+                id="create-store-submit"
+                type="submit"
+                disabled={!isValid || submitting}
+              >
                 {submitting ? "Creating..." : "Create Store"}
               </Button>
             </CardFooter>

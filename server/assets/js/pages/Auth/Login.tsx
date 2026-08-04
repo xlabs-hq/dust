@@ -127,7 +127,10 @@ function Login({ dev_bypass }: LoginProps) {
   return (
     <>
       <Head title="Sign in" />
-      <div className="flex min-h-screen items-center justify-center bg-background">
+      <div
+        id="login-page"
+        className="flex min-h-screen items-center justify-center bg-background"
+      >
         <div className="w-full max-w-sm space-y-8">
           <div className="text-center">
             <h1 className="text-4xl font-bold tracking-tight text-foreground">

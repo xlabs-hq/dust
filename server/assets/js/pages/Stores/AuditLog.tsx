@@ -117,7 +117,7 @@ export default function AuditLog() {
   return (
     <>
       <Head title={`Audit Log - ${store.name}`} />
-      <div className="space-y-6">
+      <div id="audit-log-page" className="space-y-6">
         {/* Header */}
         <div className="flex items-start gap-4">
           <Button variant="ghost" size="icon" asChild>

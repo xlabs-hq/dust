@@ -88,7 +88,7 @@ export default function TokensCreate() {
   return (
     <>
       <Head title="Create Token" />
-      <div className="max-w-3xl space-y-6">
+      <div id="token-create-page" className="max-w-3xl space-y-6">
         <Header orgSlug={orgSlug} title="Create Token" />
 
         <Card>
