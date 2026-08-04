@@ -188,6 +188,21 @@ defmodule DustWeb.Router do
     post "/stripe", StripeWebhookController, :create
   end
 
+  # Customer-journey cockpit and entry points. These provision personas and
+  # create sessions, so they are gated on the compile environment rather than a
+  # config flag: a production build cannot switch them on, by accident or
+  # otherwise. Must be above /:org to keep "/dev" out of that catch-all.
+  if Mix.env() in [:dev, :test] do
+    scope "/dev/journeys", DustWeb do
+      pipe_through [:browser, :inertia]
+
+      get "/", JourneyController, :index
+      get "/manifest.json", JourneyController, :manifest
+      get "/enter/:journey/:step", JourneyController, :enter
+      get "/fixtures/:name", JourneyController, :fixture
+    end
+  end
+
   # Protected routes scoped to an organization
   scope "/:org", DustWeb do
     pipe_through [:browser, :require_authenticated_user, :assign_org_to_scope, :inertia]

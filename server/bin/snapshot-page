@@ -1,0 +1,216 @@
+#!/usr/bin/env node
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+
+const { parseArgs, UsageError } = require('./lib/args');
+const { resolveBaseUrl, resolveChromePath, resolveUrl } = require('./lib/config');
+const { launchBrowser } = require('./lib/browser');
+const { attachDiagnostics } = require('./lib/diagnostics');
+const { red, green, yellow, gray } = require('./lib/format');
+
+const READY_TIMEOUT_MS = 10_000;
+
+const HELP = `
+snapshot-page — screenshot an arbitrary page with a real Chrome.
+
+Usage:
+  bin/snapshot-page <path-or-url> [options]
+
+Examples:
+  bin/snapshot-page /dev/journeys --wait-for '#journey-cockpit' --out tmp/review/cockpit.png
+  bin/snapshot-page http://localhost:7755/acme --dark --full-page
+
+A bare path (not starting with http:// or https://) is resolved against the
+base URL.
+
+Options:
+  --wait-for <selector>   Wait for this selector to become visible before
+                           screenshotting. Timeout: ${READY_TIMEOUT_MS}ms.
+  --viewport WxH          Viewport size, e.g. 1440x1000 (default: 1440x1000)
+  --device-scale <n>      Device scale factor (default: 2)
+  --full-page             Capture the full scrollable page (default: viewport only)
+  --delay <ms>            Extra paint delay after ready, in ms (default: 250)
+  --dark                  Emulate prefers-color-scheme: dark
+  --out <path>            Output PNG path (default: tmp/review/<slug>.png)
+  --base-url <url>        Base URL for bare paths (default: $JOURNEY_BASE_URL or
+                           http://localhost:7755)
+  --chrome <path>         Path to a Chrome executable (default: $CHROME_PATH or
+                           /Applications/Google Chrome.app/Contents/MacOS/Google Chrome)
+  --strict                Exit non-zero if the page had console errors, page
+                           exceptions, or failed local requests
+  --help                  Show this help
+`;
+
+const SPEC = [
+  { name: 'wait-for', type: 'string' },
+  { name: 'viewport', type: 'string' },
+  { name: 'device-scale', type: 'string' },
+  { name: 'full-page', type: 'boolean' },
+  { name: 'delay', type: 'string' },
+  { name: 'dark', type: 'boolean' },
+  { name: 'out', type: 'string' },
+  { name: 'base-url', type: 'string' },
+  { name: 'chrome', type: 'string' },
+  { name: 'strict', type: 'boolean' },
+  { name: 'help', type: 'boolean' },
+];
+
+async function main() {
+  let values, positionals;
+  try {
+    ({ values, positionals } = parseArgs(process.argv.slice(2), SPEC));
+  } catch (err) {
+    if (err instanceof UsageError) fail(err.message, true);
+    throw err;
+  }
+
+  if (values.help) {
+    console.log(HELP);
+    return;
+  }
+
+  if (positionals.length === 0) {
+    fail('Missing required <path-or-url> argument.', true);
+  }
+  if (positionals.length > 1) {
+    fail(`Unexpected extra argument(s): ${positionals.slice(1).join(' ')}`, true);
+  }
+
+  const baseUrl = resolveBaseUrl(values['base-url']);
+  const chromePath = resolveChromePath(values.chrome);
+  const targetUrl = resolveUrl(baseUrl, positionals[0]);
+
+  const viewport = parseViewport(values.viewport);
+  const deviceScaleFactor = values['device-scale'] ? Number(values['device-scale']) : 2;
+  if (!Number.isFinite(deviceScaleFactor) || deviceScaleFactor <= 0) {
+    fail(`Invalid --device-scale value: ${values['device-scale']}`, true);
+  }
+  const delayMs = values.delay ? Number(values.delay) : 250;
+  if (!Number.isFinite(delayMs) || delayMs < 0) {
+    fail(`Invalid --delay value: ${values.delay}`, true);
+  }
+  const fullPage = Boolean(values['full-page']);
+  const outPath = path.resolve(process.cwd(), values.out || defaultOutPath(targetUrl));
+
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+
+  let browser;
+  try {
+    browser = await launchBrowser({ chromePath, headless: true });
+  } catch (err) {
+    fail(err.message);
+  }
+
+  let exitCode = 0;
+  try {
+    const context = await browser.newContext({
+      viewport,
+      deviceScaleFactor,
+      colorScheme: values.dark ? 'dark' : 'light',
+    });
+    const page = await context.newPage();
+    const diagnostics = attachDiagnostics(page, { hostname: new URL(baseUrl).hostname });
+
+    console.error(gray(`Navigating to ${targetUrl} ...`));
+    let navigationError = null;
+    try {
+      await page.goto(targetUrl, { waitUntil: 'load', timeout: READY_TIMEOUT_MS });
+    } catch (err) {
+      navigationError = err;
+    }
+
+    let readyError = null;
+    if (values['wait-for']) {
+      try {
+        await page.waitForSelector(values['wait-for'], {
+          state: 'visible',
+          timeout: READY_TIMEOUT_MS,
+        });
+      } catch (err) {
+        readyError = new Error(
+          `readiness selector "${values['wait-for']}" did not become visible within ${READY_TIMEOUT_MS}ms`,
+        );
+      }
+    }
+
+    if (delayMs > 0) {
+      await page.waitForTimeout(delayMs);
+    }
+
+    await page.screenshot({ path: outPath, fullPage });
+    diagnostics.detach();
+
+    if (navigationError) {
+      console.error(red(`Navigation error: ${navigationError.message}`));
+      exitCode = 1;
+    }
+    if (readyError) {
+      console.error(red(readyError.message));
+      exitCode = 1;
+    }
+
+    if (values.strict && diagnostics.errors.length > 0) {
+      console.error(red(`${diagnostics.errors.length} issue(s) detected (--strict):`));
+      for (const e of diagnostics.errors) {
+        console.error(red(`  [${e.kind}] ${e.message}`));
+      }
+      exitCode = 1;
+    } else if (diagnostics.errors.length > 0) {
+      console.error(yellow(`${diagnostics.errors.length} issue(s) detected (not failing — pass --strict to fail on these):`));
+      for (const e of diagnostics.errors) {
+        console.error(yellow(`  [${e.kind}] ${e.message}`));
+      }
+    }
+
+    if (exitCode === 0) {
+      console.log(green(outPath));
+    } else {
+      console.log(outPath);
+    }
+  } finally {
+    await browser.close();
+  }
+
+  process.exit(exitCode);
+}
+
+function parseViewport(raw) {
+  const spec = raw || '1440x1000';
+  const match = /^(\d+)x(\d+)$/.exec(spec);
+  if (!match) {
+    fail(`Invalid --viewport value: "${spec}" (expected WxH, e.g. 1440x1000)`, true);
+  }
+  return { width: Number(match[1]), height: Number(match[2]) };
+}
+
+function defaultOutPath(targetUrl) {
+  const slug = slugify(targetUrl);
+  return path.join('tmp', 'review', `${slug}.png`);
+}
+
+function slugify(targetUrl) {
+  let pathname, search;
+  try {
+    const url = new URL(targetUrl);
+    pathname = url.pathname;
+    search = url.search;
+  } catch {
+    pathname = targetUrl;
+    search = '';
+  }
+  let slug = `${pathname}${search}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return slug || 'root';
+}
+
+function fail(message, usage = false) {
+  console.error(red(`snapshot-page: ${message}`));
+  if (usage) console.error(gray('Run `bin/snapshot-page --help` for usage.'));
+  process.exit(1);
+}
+
+main().catch((err) => {
+  console.error(red(`snapshot-page: unexpected error: ${err.stack || err.message}`));
+  process.exit(1);
+});

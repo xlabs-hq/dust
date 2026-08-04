@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Journey cockpit · Dust</title>
+    <style>
+      :root {
+        --bg: #0b0c0e;
+        --panel: #131518;
+        --panel-2: #191c20;
+        --line: #24282e;
+        --text: #e7e9ec;
+        --muted: #8a929c;
+        --dim: #626a74;
+        --accent: #7dd3fc;
+        --visitor: #a78bfa;
+        --new: #34d399;
+        --returning: #7dd3fc;
+        --recovering: #fbbf24;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 15px/1.55 ui-sans-serif, -apple-system, "Segoe UI", sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      code, .mono {
+        font-family: ui-monospace, "SF Mono", Menlo, monospace;
+        font-size: 12.5px;
+      }
+      .wrap { max-width: 1180px; margin: 0 auto; padding: 56px 28px 96px; }
+      header { margin-bottom: 44px; }
+      h1 { font-size: 27px; margin: 0 0 8px; letter-spacing: -0.02em; font-weight: 600; }
+      .lede { color: var(--muted); margin: 0; max-width: 62ch; }
+      .lede a { color: var(--accent); text-decoration: none; }
+      .lede a:hover { text-decoration: underline; }
+      h2 {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.09em;
+        color: var(--dim);
+        font-weight: 600;
+        margin: 0 0 16px;
+      }
+      section { margin-bottom: 52px; }
+      .personas { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+      .persona {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-left: 3px solid var(--tint);
+        border-radius: 8px;
+        padding: 14px 16px;
+      }
+      .persona h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+      .persona p { margin: 0; color: var(--muted); font-size: 13px; }
+      .persona .key { color: var(--tint); }
+      .task { margin-bottom: 30px; }
+      .task-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+      .task-head h3 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+      .task-head .key { color: var(--dim); }
+      .steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+      .step {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .step:hover { border-color: #333941; background: var(--panel-2); }
+      .outcome { margin: 0; font-size: 14px; }
+      .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+      .chip {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 500;
+        border: 1px solid var(--line);
+        color: var(--tint);
+        background: color-mix(in srgb, var(--tint) 10%, transparent);
+      }
+      .landmark { color: var(--dim); }
+      .actions { display: flex; gap: 8px; align-items: center; margin-top: auto; padding-top: 4px; }
+      .enter {
+        display: inline-block;
+        padding: 7px 13px;
+        border-radius: 7px;
+        background: #e7e9ec;
+        color: #0b0c0e;
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .enter:hover { background: #fff; }
+      .path { color: var(--dim); }
+      .recipe {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 16px;
+        margin-bottom: 10px;
+      }
+      .recipe-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+      .recipe-head h3 { margin: 0; font-size: 14px; font-weight: 600; }
+      .recipe p { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+      .flow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+      .act {
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 3px 8px;
+        color: var(--muted);
+      }
+      .fixtures { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+      .fixture {
+        display: block;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 13px 15px;
+        text-decoration: none;
+        color: inherit;
+      }
+      .fixture:hover { border-color: #333941; background: var(--panel-2); }
+      .fixture strong { display: block; font-size: 13.5px; font-weight: 600; margin-bottom: 3px; }
+      .fixture span { color: var(--muted); font-size: 12.5px; }
+      footer {
+        border-top: 1px solid var(--line);
+        padding-top: 20px;
+        color: var(--dim);
+        font-size: 13px;
+      }
+      footer p { margin: 0 0 6px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap" id="journey-cockpit">
+      <header>
+        <h1>Journey cockpit</h1>
+        <p class="lede">
+          Every moment a Dust customer lives through, enterable in one click as the customer who
+          lives it. Opening a step provisions a reserved persona, signs them in, and drops you into
+          the real application — real session, real data, real pages. Machine-readable at <a href="/dev/journeys/manifest.json"><code>/dev/journeys/manifest.json</code></a>.
+        </p>
+      </header>
+
+      <section>
+        <h2>Personas</h2>
+        <div class="personas">
+          <div
+            :for={persona <- @personas}
+            class="persona"
+            style={"--tint: var(--#{persona_tint(persona.key)})"}
+          >
+            <h3>{persona.label} <code class="key">{persona.key}</code></h3>
+            <p>{persona.description}</p>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Customer tasks</h2>
+        <div :for={journey <- @journeys} class="task">
+          <div class="task-head">
+            <h3>{journey.task}</h3>
+            <code class="key">{journey.key}</code>
+          </div>
+          <div class="steps">
+            <div
+              :for={step <- journey.steps}
+              class="step"
+              style={"--tint: var(--#{persona_tint(step.persona)})"}
+            >
+              <p class="outcome">{step.outcome}</p>
+              <div class="meta">
+                <span class="chip">{step.persona}</span>
+                <code class="landmark">ready {step.ready}</code>
+              </div>
+              <div class="actions">
+                <a class="enter" href={"/dev/journeys/enter/#{journey.key}/#{step.key}"}>
+                  Open as customer
+                </a>
+                <code class="path">{step.path}</code>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Action recipes — proof the customer can get from one moment to the next</h2>
+        <div :for={recipe <- @recipes} class="recipe">
+          <div class="recipe-head">
+            <h3>{recipe.outcome}</h3>
+            <code class="key">{recipe.journey}.{recipe.key}</code>
+          </div>
+          <p>Run with <code>bin/journey verify {recipe.journey}</code></p>
+          <div class="flow">
+            <code class="act">enter as {recipe.persona}</code>
+            <span :for={action <- recipe.actions}>
+              <code class="act">{action.action} {action.selector}</code>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Visual fixtures — real components, deterministic props, no database</h2>
+        <div class="fixtures">
+          <a
+            :for={fixture <- @fixtures}
+            class="fixture"
+            href={"/dev/journeys/fixtures/#{fixture.name}"}
+          >
+            <strong>{fixture.description}</strong>
+            <span><code>{fixture.name}</code> · {fixture.component}</span>
+          </a>
+        </div>
+      </section>
+
+      <footer>
+        <p>
+          Personas own a reserved slice of this database — an
+          <code>@journeys.dustlayer.test</code>
+          email and a <code>journey-*</code>
+          org. Entering a step resets that slice and nothing else.
+        </p>
+        <p>These routes do not exist in production builds.</p>
+      </footer>
+    </div>
+  </body>
+</html>

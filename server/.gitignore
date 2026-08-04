@@ -43,4 +43,10 @@ dust-*.tar
 # In case you use Node.js/npm, you want to ignore these.
 npm-debug.log
 /assets/node_modules/
+/node_modules/
+
+# CLI tools (bin/snapshot-page, bin/journey) write screenshots and reports here.
+# (Already covered by the /tmp/ rule above, listed explicitly for clarity.)
+/tmp/journey/
+/tmp/review/
 

@@ -1,0 +1,474 @@
+#!/usr/bin/env node
+'use strict';
+
+/**
+ * bin/journey — walk Dust's customer journeys.
+ *
+ *   journey list                      every journey, step, persona, recipe, fixture
+ *   journey open <journey.step>       open that moment in a real browser, as the customer
+ *   journey open <fixture>            or open a visual fixture by name
+ *   journey verify [target]           drive every step, recipe and fixture and report
+ *
+ * Nothing about the journeys is hardcoded here. Everything comes from
+ * /dev/journeys/manifest.json, which is generated from the registry at
+ * lib/dust/journeys/registry.ex — so this tool cannot drift from the app.
+ */
+
+const fs = require('fs');
+const path = require('path');
+
+const { parseArgs, UsageError } = require('./lib/args');
+const { resolveBaseUrl, resolveChromePath, resolveUrl } = require('./lib/config');
+const { fetchManifest, ManifestUnavailableError } = require('./lib/manifest');
+const { launchBrowser } = require('./lib/browser');
+const { attachDiagnostics } = require('./lib/diagnostics');
+const { green, red, yellow, cyan, gray, bold } = require('./lib/format');
+
+const READY_TIMEOUT_MS = 10_000;
+const SCREENSHOT_DIR = 'tmp/journey';
+const COMMANDS = ['list', 'open', 'verify'];
+
+const FLAGS = [
+  { name: 'base-url', type: 'string' },
+  { name: 'chrome', type: 'string' },
+  { name: 'json', type: 'boolean' },
+  { name: 'headed', type: 'boolean' },
+  { name: 'screenshots', type: 'boolean' },
+  { name: 'no-fixtures', type: 'boolean' },
+  { name: 'all', type: 'boolean' },
+  { name: 'help', type: 'boolean' },
+];
+
+const USAGE = `
+${bold('bin/journey')} — walk Dust's customer journeys
+
+${bold('Usage')}
+  bin/journey list
+  bin/journey open <journey.step | fixture-name>
+  bin/journey verify [<journey> | <journey.step> | --all] [options]
+
+${bold('Commands')}
+  list        Print every customer task, its moments, personas, recipes and fixtures.
+  open        Open one moment in a real, headed browser window that stays open.
+              Takes a step id (deliver.recover_webhook) or a fixture name (dashboard-empty).
+  verify      Enter every step with a fresh browser context, wait for its landmark,
+              run the action recipes, and check the fixtures. Fails on page exceptions,
+              console errors, failed local requests, bad navigation responses, or a
+              landmark that never appeared. Default target is --all.
+
+${bold('Options')}
+  --base-url <url>   App under test (default $JOURNEY_BASE_URL or http://localhost:7755)
+  --chrome <path>    Drive this browser binary instead of Playwright's Chromium ($CHROME_PATH)
+  --headed           Watch it happen in a visible browser (verify only; open is always headed)
+  --screenshots      Screenshot every step, not just failures (verify only)
+  --no-fixtures      Skip the visual fixtures (verify --all only)
+  --json             Machine-readable report on stdout (verify only)
+  --help             This
+
+${bold('Examples')}
+  bin/journey verify                       # everything
+  bin/journey verify deliver               # one customer task
+  bin/journey verify store.create_store    # one moment
+  bin/journey verify --json --screenshots
+`;
+
+async function main() {
+  const argv = process.argv.slice(2);
+  const { values, positionals } = parseArgs(argv, FLAGS);
+
+  if (values.help || positionals.length === 0) {
+    process.stdout.write(`${USAGE}\n`);
+    return 0;
+  }
+
+  const command = positionals[0];
+  const target = positionals[1];
+
+  if (!COMMANDS.includes(command)) {
+    throw new UsageError(`Unknown command: ${command}. Try: ${COMMANDS.join(', ')}.`);
+  }
+
+  const baseUrl = resolveBaseUrl(values['base-url']);
+  const manifest = await fetchManifest(baseUrl);
+
+  switch (command) {
+    case 'list':
+      return listAll(manifest);
+    case 'open':
+      return openOne(manifest, target, baseUrl, values);
+    case 'verify':
+      return verify(manifest, target, baseUrl, values);
+  }
+}
+
+// --- list ---
+
+function listAll(manifest) {
+  const personaLabels = new Map(manifest.personas.map((p) => [p.key, p.label]));
+
+  process.stdout.write(`\n${bold('Customer tasks')}\n`);
+  for (const journey of manifest.journeys) {
+    process.stdout.write(`\n  ${bold(journey.task)} ${gray(journey.key)}\n`);
+    for (const step of journey.steps) {
+      const id = step.id || `${journey.key}.${step.key}`;
+      process.stdout.write(`    ${cyan(id)}  ${gray(`[${step.persona}]`)}\n`);
+      process.stdout.write(`      ${step.outcome}\n`);
+      process.stdout.write(`      ${gray(`${step.path}  ready ${step.ready}`)}\n`);
+    }
+  }
+
+  process.stdout.write(`\n${bold('Personas')}\n`);
+  for (const persona of manifest.personas) {
+    process.stdout.write(`  ${cyan(persona.key)}  ${persona.label}\n`);
+    process.stdout.write(`    ${gray(persona.description)}\n`);
+  }
+
+  process.stdout.write(`\n${bold('Action recipes')}\n`);
+  for (const recipe of manifest.recipes) {
+    const steps = recipe.actions
+      .map((a) => (a.value !== undefined ? `${a.action} ${a.selector}="${a.value}"` : `${a.action} ${a.selector}`))
+      .join(' → ');
+    process.stdout.write(`  ${cyan(recipe.id)}  ${gray(`(${recipe.journey}) [${recipe.persona}]`)}\n`);
+    process.stdout.write(`    ${recipe.outcome}\n`);
+    process.stdout.write(`    ${gray(steps)}\n`);
+  }
+
+  process.stdout.write(`\n${bold('Visual fixtures')}\n`);
+  for (const fixture of manifest.fixtures) {
+    process.stdout.write(`  ${cyan(fixture.name)}  ${gray(`${fixture.component}  ready ${fixture.ready}`)}\n`);
+    process.stdout.write(`    ${gray(fixture.description)}\n`);
+  }
+
+  const counts =
+    `${manifest.steps.length} steps · ${manifest.recipes.length} recipes · ` +
+    `${manifest.fixtures.length} fixtures · ${personaLabels.size} personas`;
+  process.stdout.write(`\n${gray(counts)}\n\n`);
+  return 0;
+}
+
+// --- open ---
+
+async function openOne(manifest, target, baseUrl, values) {
+  if (!target) throw new UsageError('open needs a step id or fixture name.');
+
+  const step = manifest.steps.find((s) => s.id === target);
+  const fixture = manifest.fixtures.find((f) => f.name === target);
+
+  if (!step && !fixture) {
+    throw new UsageError(
+      `Nothing called "${target}". Run \`bin/journey list\` to see what exists.`,
+    );
+  }
+
+  const relPath = step ? step.entry_path : fixture.path;
+  const url = resolveUrl(baseUrl, relPath);
+  const what = step ? `${step.id} as ${step.persona}` : `fixture ${fixture.name}`;
+  const ready = step ? step.ready : fixture.ready;
+
+  process.stdout.write(`Opening ${bold(what)}\n${gray(url)}\n`);
+
+  // Headed and deliberately left open — this is for a human to look at.
+  const browser = await launchBrowser({
+    chromePath: resolveChromePath(values.chrome),
+    headless: false,
+  });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.goto(url, { waitUntil: 'load' });
+
+  try {
+    await page.waitForSelector(ready, { state: 'visible', timeout: READY_TIMEOUT_MS });
+    process.stdout.write(`${green(`Ready: ${ready} is visible.`)}\n`);
+  } catch {
+    process.stdout.write(
+      `${yellow(`Warning: readiness selector "${ready}" did not appear within ${READY_TIMEOUT_MS}ms`)}\n`,
+    );
+  }
+
+  process.stdout.write(`${gray('Browser left open. Close the window (or Ctrl+C) when you are done.')}\n`);
+  await page.waitForEvent('close', { timeout: 0 }).catch(() => {});
+  return 0;
+}
+
+// --- verify ---
+
+async function verify(manifest, target, baseUrl, values) {
+  const scope = selectScope(manifest, target, values);
+  const hostname = new URL(baseUrl).hostname;
+
+  const browser = await launchBrowser({
+    chromePath: resolveChromePath(values.chrome),
+    headless: !values.headed,
+  });
+
+  const results = [];
+
+  try {
+    for (const step of scope.steps) {
+      results.push(
+        await runInContext(browser, { hostname, values }, async (page, diag) => {
+          const started = Date.now();
+          await page.goto(resolveUrl(baseUrl, step.entry_path), { waitUntil: 'load' });
+          const landed = await waitForLandmark(page, step.ready);
+
+          return {
+            id: step.id,
+            kind: 'step',
+            label: step.outcome,
+            persona: step.persona,
+            ok: landed.ok && diag.errors.length === 0,
+            elapsed_ms: Date.now() - started,
+            final_url: page.url(),
+            errors: [...(landed.ok ? [] : [landed.error]), ...diag.errors],
+          };
+        }),
+      );
+    }
+
+    for (const recipe of scope.recipes) {
+      results.push(
+        await runInContext(browser, { hostname, values }, async (page, diag) => {
+          const started = Date.now();
+          await page.goto(resolveUrl(baseUrl, recipe.entry_path), { waitUntil: 'load' });
+
+          const failures = [];
+          for (const action of recipe.actions) {
+            const outcome = await runAction(page, action);
+            if (!outcome.ok) {
+              failures.push(outcome.error);
+              break; // the rest of the recipe is meaningless once a step breaks
+            }
+          }
+
+          return {
+            id: recipe.id,
+            kind: 'recipe',
+            label: recipe.outcome,
+            persona: recipe.persona,
+            ok: failures.length === 0 && diag.errors.length === 0,
+            elapsed_ms: Date.now() - started,
+            final_url: page.url(),
+            errors: [...failures, ...diag.errors],
+          };
+        }),
+      );
+    }
+
+    for (const fixture of scope.fixtures) {
+      results.push(
+        await runInContext(browser, { hostname, values }, async (page, diag) => {
+          const started = Date.now();
+          await page.goto(resolveUrl(baseUrl, fixture.path), { waitUntil: 'load' });
+          const landed = await waitForLandmark(page, fixture.ready);
+
+          return {
+            id: fixture.name,
+            kind: 'fixture',
+            label: fixture.description,
+            persona: null,
+            ok: landed.ok && diag.errors.length === 0,
+            elapsed_ms: Date.now() - started,
+            final_url: page.url(),
+            errors: [...(landed.ok ? [] : [landed.error]), ...diag.errors],
+          };
+        }),
+      );
+    }
+  } finally {
+    await browser.close();
+  }
+
+  const failed = results.filter((r) => !r.ok);
+
+  if (values.json) {
+    process.stdout.write(`${JSON.stringify(results, null, 2)}\n`);
+  } else {
+    report(results, failed);
+  }
+
+  return failed.length === 0 ? 0 : 1;
+}
+
+// Every step gets a fresh context: no cookies, no session, no state carried
+// over from the step before it. Isolation is the whole point.
+async function runInContext(browser, { hostname, values }, body) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const diag = attachDiagnostics(page, { hostname });
+
+  let result;
+  try {
+    result = await body(page, diag);
+  } catch (err) {
+    result = {
+      id: 'unknown',
+      kind: 'step',
+      label: '',
+      ok: false,
+      elapsed_ms: 0,
+      final_url: page.url(),
+      errors: [{ kind: 'crashed', message: err.message }],
+    };
+  }
+
+  if (!result.ok || values.screenshots) {
+    result.screenshot = await capture(page, result.id);
+  }
+
+  diag.detach();
+  await context.close();
+  return result;
+}
+
+async function waitForLandmark(page, selector) {
+  if (!selector) return { ok: true };
+
+  try {
+    await page.waitForSelector(selector, { state: 'visible', timeout: READY_TIMEOUT_MS });
+    return { ok: true };
+  } catch {
+    return {
+      ok: false,
+      error: {
+        kind: 'landmark-missing',
+        message:
+          `the landmark ${selector} never appeared within ${READY_TIMEOUT_MS}ms ` +
+          `(ended up at ${page.url()})`,
+      },
+    };
+  }
+}
+
+async function runAction(page, action) {
+  const { action: kind, selector, value } = action;
+
+  try {
+    switch (kind) {
+      case 'fill':
+        await page.fill(selector, value, { timeout: READY_TIMEOUT_MS });
+        return { ok: true };
+      case 'click':
+        await page.click(selector, { timeout: READY_TIMEOUT_MS });
+        return { ok: true };
+      case 'expect':
+        await page.waitForSelector(selector, { state: 'visible', timeout: READY_TIMEOUT_MS });
+        return { ok: true };
+      case 'expect_gone':
+        await page.waitForSelector(selector, { state: 'hidden', timeout: READY_TIMEOUT_MS });
+        return { ok: true };
+      default:
+        return {
+          ok: false,
+          error: { kind: 'bad-recipe', message: `unknown recipe action "${kind}"` },
+        };
+    }
+  } catch (err) {
+    return {
+      ok: false,
+      error: {
+        kind: 'action-failed',
+        message: `${kind} ${selector} failed: ${firstLine(err.message)}`,
+      },
+    };
+  }
+}
+
+async function capture(page, id) {
+  const file = path.join(SCREENSHOT_DIR, `${id.replace(/[^a-z0-9._-]/gi, '-')}.png`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  await page.screenshot({ path: file, fullPage: true }).catch(() => {});
+  return file;
+}
+
+// Determine which steps/recipes/fixtures are in scope for a verify target:
+// "--all" / no target (default), a bare journey key, or a "journey.step" id.
+function selectScope(manifest, target, values) {
+  const wantFixtures = !values['no-fixtures'];
+
+  if (!target || target === '--all' || values.all) {
+    return {
+      steps: manifest.steps,
+      recipes: manifest.recipes,
+      fixtures: wantFixtures ? manifest.fixtures : [],
+    };
+  }
+
+  // A single moment: "store.create_store"
+  if (target.includes('.')) {
+    const step = manifest.steps.find((s) => s.id === target);
+    if (!step) {
+      throw new UsageError(`No step called "${target}". Try \`bin/journey list\`.`);
+    }
+    // Recipes run per the *journey* in scope, not per the specific step —
+    // a journey can have recipes proving moment-to-moment transitions that
+    // don't share the id of the step you asked to verify.
+    return {
+      steps: [step],
+      recipes: manifest.recipes.filter((r) => r.journey === step.journey),
+      fixtures: [],
+    };
+  }
+
+  // A whole customer task: "deliver"
+  const steps = manifest.steps.filter((s) => s.journey === target);
+  if (steps.length === 0) {
+    throw new UsageError(`No journey called "${target}". Try \`bin/journey list\`.`);
+  }
+  return {
+    steps,
+    recipes: manifest.recipes.filter((r) => r.journey === target),
+    fixtures: [],
+  };
+}
+
+function report(results, failed) {
+  const groups = ['step', 'recipe', 'fixture'];
+  const titles = { step: 'Moments', recipe: 'Action recipes', fixture: 'Visual fixtures' };
+
+  for (const kind of groups) {
+    const group = results.filter((r) => r.kind === kind);
+    if (group.length === 0) continue;
+
+    process.stdout.write(`\n${bold(titles[kind])}\n`);
+    for (const result of group) {
+      const mark = result.ok ? green('✓') : red('✗');
+      const who = result.persona ? gray(` [${result.persona}]`) : '';
+      process.stdout.write(
+        `  ${mark} ${cyan(result.id)}${who} ${gray(`${result.elapsed_ms}ms`)}\n`,
+      );
+
+      if (!result.ok) {
+        process.stdout.write(`      ${gray(result.label)}\n`);
+        for (const error of result.errors) {
+          process.stdout.write(`      ${red(error.kind)}: ${error.message}\n`);
+        }
+        process.stdout.write(`      ${gray(`landed at ${result.final_url}`)}\n`);
+        if (result.screenshot) {
+          process.stdout.write(`      ${yellow(`screenshot: ${result.screenshot}`)}\n`);
+        }
+      }
+    }
+  }
+
+  const passed = results.length - failed.length;
+  const summary = `${passed}/${results.length} passed`;
+  process.stdout.write(`\n${failed.length === 0 ? green(summary) : red(summary)}\n\n`);
+}
+
+function firstLine(message) {
+  return String(message).split('\n')[0];
+}
+
+main()
+  .then((code) => process.exit(code))
+  .catch((err) => {
+    if (err instanceof UsageError) {
+      process.stderr.write(`${red(err.message)}\n${USAGE}\n`);
+      process.exit(2);
+    }
+    if (err instanceof ManifestUnavailableError) {
+      process.stderr.write(`${red(err.message)}\n`);
+      process.exit(2);
+    }
+    process.stderr.write(`${red(err.stack || err.message)}\n`);
+    process.exit(1);
+  });

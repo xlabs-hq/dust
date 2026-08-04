@@ -1,0 +1,9 @@
+{
+  "name": "dust-server-tools",
+  "private": true,
+  "description": "Dev tooling for the customer-journey system: bin/journey and bin/snapshot-page, which drive a Chromium via playwright-core. See docs/journeys.md.",
+  "type": "commonjs",
+  "devDependencies": {
+    "playwright-core": "^1.59.1"
+  }
+}
