@@ -7,9 +7,9 @@
 # Build context is the parent dust/ directory (set via Kamal builder.context)
 # so that the dust_protocol path dependency can be copied into the image.
 #
-ARG ELIXIR_VERSION=1.20.2
-ARG OTP_VERSION=29.0.2
-ARG DEBIAN_VERSION=trixie-20260623
+ARG ELIXIR_VERSION=1.20.5
+ARG OTP_VERSION=29.2.1
+ARG DEBIAN_VERSION=trixie-20261218
 
 ARG BUILDER_IMAGE="hexpm/elixir:${ELIXIR_VERSION}-erlang-${OTP_VERSION}-debian-${DEBIAN_VERSION}"
 ARG RUNNER_IMAGE="debian:${DEBIAN_VERSION}"
